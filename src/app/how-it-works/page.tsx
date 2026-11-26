@@ -65,7 +65,10 @@ function HowItWorksJa() {
 
       <h2>3. 日陰が「不明」になる場合</h2>
       <ul>
-        <li>光線上の建物に高さの情報がない（OpenStreetMap の建物の多くは高さが未登録です）。</li>
+        <li>
+          光線上の建物に高さの情報がなく、平屋（2.5m）と仮定しても影にならない（もっと高ければ影になるかもしれないため）。OpenStreetMap の建物の多くは高さが未登録です。
+          高さが分からなくても、平屋の高さで影になる場合は「日陰」と判定します（太陽が低い朝夕や、建物のすぐそばで多くなります）。物置・カーポート・屋根だけの構造物などには、この仮定を使いません。
+        </li>
         <li>近く（約100m以内）に建物データがまったくない。データがないことは、日なたであることを意味しません。</li>
         <li>太陽が低く、調べた範囲（約200m）より遠い建物の影を否定できない。</li>
         <li>経路が長い（初期設定では5kmを超える）ため、建物データを取得していない。</li>
@@ -154,7 +157,10 @@ function HowItWorksEn() {
 
       <h2>3. When shade is &quot;Unknown&quot;</h2>
       <ul>
-        <li>A building along the ray has no height information (most buildings in OpenStreetMap have no height recorded).</li>
+        <li>
+          A building along the ray has no height information, and it wouldn&apos;t cast a shadow if it were only one storey (2.5 m) tall, so a taller building might or might not. Most buildings in OpenStreetMap have no height recorded.
+          When even a one-storey building would cast a shadow, we do count it as shade; this happens most when the sun is low (mornings and evenings) and right next to buildings. We don&apos;t make this assumption for sheds, carports, roof-only structures and similar.
+        </li>
         <li>There is no building data at all nearby (within about 100 m). Missing data does not mean it is sunny.</li>
         <li>The sun is so low that shadows from buildings beyond the search range (about 200 m) can&apos;t be ruled out.</li>
         <li>The route is long (over 5 km by default), so building data was not fetched.</li>

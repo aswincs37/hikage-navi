@@ -263,6 +263,7 @@ export const en: Messages = {
   },
   shadeReasons: {
     building_shadow: "Building shadow",
+    building_shadow_min_height: "Building shadow (even if only one storey tall)",
     inside_building: "Under a roof or building",
     no_obstruction_found: "Nothing blocking the sun",
     obstruction_height_unknown: "Building height unknown",

@@ -81,6 +81,42 @@ describe("ShadeModel", () => {
   });
 });
 
+describe("高さ不明の建物（平屋の最低限の高さ 2.5m）", () => {
+  const unknownSouth = (minHeightM: number) => ({ ...south(null), minHeightM });
+
+  it("太陽が低く、平屋の高さでも遮るなら日陰と判定する", () => {
+    // 南10m、高度10° → 10m × tan10° ≈ 1.8m < 2.5m
+    const m = new ShadeModel([unknownSouth(2.5)]);
+    expect(m.evaluate(P, sun(180, 10))).toEqual({ state: "shaded", reason: "building_shadow_min_height", usedMinimumHeight: true });
+  });
+
+  it("平屋の高さでは遮れないなら、もっと高いかもしれないので不明のまま（日なたとは言わない）", () => {
+    // 高度45° → 10m 必要
+    const m = new ShadeModel([unknownSouth(2.5)]);
+    expect(m.evaluate(P, sun(180, 45))).toEqual({ state: "unknown", reason: "obstruction_height_unknown" });
+  });
+
+  it("最低限の高さを仮定しない建物（物置など）は、太陽が低くても不明", () => {
+    const m = new ShadeModel([unknownSouth(0)]);
+    expect(m.evaluate(P, sun(180, 10))).toEqual({ state: "unknown", reason: "obstruction_height_unknown" });
+  });
+
+  it("Overpass の建物にも最低限の高さが付く", () => {
+    const ring = [
+      { lat: 35, lon: 139 },
+      { lat: 35, lon: 139.001 },
+      { lat: 35.001, lon: 139.001 },
+      { lat: 35, lon: 139 },
+    ];
+    const [house, shed] = parseOverpassBuildings([
+      { type: "way", id: 1, tags: { building: "house" }, geometry: ring },
+      { type: "way", id: 2, tags: { building: "shed" }, geometry: ring },
+    ]);
+    expect(house).toMatchObject({ heightM: null, minHeightM: 2.5 });
+    expect(shed).toMatchObject({ heightM: null, minHeightM: 0 });
+  });
+});
+
 describe("建物の高さ", () => {
   it("height タグを解釈する", () => {
     expect(parseHeightTag("12")).toBe(12);
@@ -93,7 +129,18 @@ describe("建物の高さ", () => {
   it("階数から推定し、出典を区別する", () => {
     expect(buildingHeightFromTags({ height: "20" })).toEqual({ heightM: 20, heightSource: "height_tag" });
     expect(buildingHeightFromTags({ "building:levels": "4" })).toEqual({ heightM: 12, heightSource: "levels_estimate" });
-    expect(buildingHeightFromTags({ building: "yes" })).toEqual({ heightM: null, heightSource: "none" });
+    expect(buildingHeightFromTags({ building: "yes" })).toEqual({ heightM: null, heightSource: "none", minHeightM: 2.5 });
+  });
+
+  it("高さ不明の普通の建物だけに、平屋の最低限の高さを仮定する", () => {
+    expect(buildingHeightFromTags({ building: "house" }).minHeightM).toBe(2.5);
+    // 低い・壁がない・宙に浮いているかもしれないもの、建物の一部だけのものには仮定しない
+    const noBound: Record<string, string>[] = [{ building: "shed" }, { building: "carport" }, { building: "roof" }, { building: "greenhouse" }, { "building:part": "yes" }, { building: "yes", min_height: "5" }, { building: "yes", "building:min_level": "2" }];
+    for (const tags of noBound) {
+      expect(buildingHeightFromTags(tags).minHeightM, JSON.stringify(tags)).toBe(0);
+    }
+    // 高さ・階数が分かるなら、最低限の高さは使わない
+    expect(buildingHeightFromTags({ building: "yes", "building:levels": "1" }).minHeightM).toBeUndefined();
   });
 
   it("Overpass の応答から閉じた輪郭だけを建物として取り込む", () => {
