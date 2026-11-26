@@ -73,6 +73,7 @@ function HowItWorksJa() {
         <li>太陽が低く、調べた範囲（約200m）より遠い建物の影を否定できない。</li>
         <li>経路が長い（初期設定では5kmを超える）ため、建物データを取得していない。</li>
       </ul>
+      <p>国土交通省の3D都市モデル（PLATEAU）が整備された都市（約200都市）では、建物の計測高さを使います。それ以外の場所は OpenStreetMap の建物データを使います。</p>
       <p>樹木・地形・アーケード・歩道橋の影は、現在ほとんど考慮していません。建物の階数しか分からない場合は1階あたり3mとして高さを推定し、精度が低いものとして扱います。</p>
 
       <h2>4. 電車・車の「左右」の推定</h2>
@@ -165,6 +166,7 @@ function HowItWorksEn() {
         <li>The sun is so low that shadows from buildings beyond the search range (about 200 m) can&apos;t be ruled out.</li>
         <li>The route is long (over 5 km by default), so building data was not fetched.</li>
       </ul>
+      <p>In cities covered by MLIT&apos;s 3D city models (PLATEAU, about 200 cities) we use measured building heights. Elsewhere we use OpenStreetMap building data.</p>
       <p>
         Shadows from trees, terrain, arcades and pedestrian bridges are mostly not considered yet. When only a building&apos;s floor count is known, we assume 3 m per floor and treat the height as low-confidence.
       </p>

@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
     weather: st(c.weather?.endpoint),
     uv: st(c.weather?.endpoint),
     wbgt: st(c.wbgt?.forecast),
-    shade: st(c.shade?.endpoint),
+    shade: c.shade?.kind === "tiles" ? "configured" : st(c.shade?.endpoint),
     publicDemoEndpointsAllowed: allowPublicDemoEndpoints(),
     rateLimit: process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN ? "shared" : "per_instance",
     /** 本番公開の準備状況（コードのみ。設定値は返さない）。空なら準備完了 */

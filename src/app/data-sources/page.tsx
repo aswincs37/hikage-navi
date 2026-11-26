@@ -62,14 +62,31 @@ const rows: ({ href: string } & Record<Locale, Row>)[] = [
     },
   },
   {
+    href: "https://www.mlit.go.jp/plateau/",
+    ja: {
+      name: "3D都市モデル（Project PLATEAU）",
+      org: "国土交通省（Flateau / Pacific Spatial Solutions による変換データ）",
+      use: "建物の計測高さ（日陰の推定。PLATEAU が整備された都市）",
+      kind: "計測データ",
+      note: "出典：国土交通省 Project PLATEAU。変換データは CC BY 4.0。2023年度のデータで、約200都市。",
+    },
+    en: {
+      name: "3D city models (Project PLATEAU)",
+      org: "MLIT (converted by Flateau / Pacific Spatial Solutions)",
+      use: "Measured building heights (shade estimates, in cities PLATEAU covers)",
+      kind: "Measured data",
+      note: "Source: MLIT Project PLATEAU. Converted data under CC BY 4.0. FY2023 data, about 200 cities.",
+    },
+  },
+  {
     href: "https://wiki.openstreetmap.org/wiki/Overpass_API",
-    ja: { name: "Overpass API", org: "OpenStreetMap コミュニティ", use: "建物の形・高さ（日陰の推定）", kind: "建物データからの推定", note: "データは ODbL。公開サーバーには利用上限あり。" },
+    ja: { name: "Overpass API", org: "OpenStreetMap コミュニティ", use: "建物の形・高さ（日陰の推定。PLATEAU が無い場所）", kind: "建物データからの推定", note: "データは ODbL。全国の建物データとして事前に取り込むか、公開サーバー（利用上限あり）に問い合わせる。" },
     en: {
       name: "Overpass API",
       org: "OpenStreetMap community",
-      use: "Building shapes and heights (shade estimates)",
+      use: "Building shapes and heights (shade estimates, where PLATEAU has none)",
       kind: "Estimated from buildings",
-      note: "Data under ODbL. Public servers have usage limits.",
+      note: "Data under ODbL. Pre-loaded as Japan-wide building data, or queried from a public server (usage limits apply).",
     },
   },
   {
