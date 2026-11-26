@@ -57,7 +57,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </ul>
       </section>
 
-      <JourneyForm initial={initial} transitAvailable={getConfig().transit !== null} />
+      <JourneyForm initial={initial} transitAvailable={getConfig().transit !== null} walkAvailable={getConfig().routing.foot !== null} />
 
       {/* 特徴（一覧） */}
       <section aria-labelledby="features" className="overflow-hidden rounded-xl border border-line bg-surface">

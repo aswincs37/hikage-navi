@@ -69,7 +69,7 @@ export function getConfig() {
 
     routing: {
       car: endpoint(env("OSRM_CAR_URL"), PUBLIC_DEFAULTS.osrmCar),
-      /** 電車の経路の徒歩区間（駅まで・駅から）を道路に沿って引く。"none" で直線のまま */
+      /** 徒歩の検索と、電車の経路の徒歩区間（駅まで・駅から）。"none" で徒歩の検索は無効、電車の徒歩区間は直線のまま */
       foot: env("OSRM_FOOT_URL") === "none" ? null : endpoint(env("OSRM_FOOT_URL"), PUBLIC_DEFAULTS.osrmFoot),
     },
 
@@ -115,9 +115,10 @@ export function getConfig() {
       env("SHADE_PROVIDER") === "none"
         ? null
         : (() => {
-            const maxRouteKm = num("SHADE_MAX_ROUTE_KM", 5);
+            // 建物タイルは経路沿いのタイルだけを読むので長い徒歩経路にも使える。Overpass は重いので短い経路だけ
             const tiles = env("BUILDINGS_PMTILES_URL");
-            if (tiles) return { kind: "tiles" as const, location: tiles, endpoint: null, maxRouteKm };
+            if (tiles) return { kind: "tiles" as const, location: tiles, endpoint: null, maxRouteKm: num("SHADE_MAX_ROUTE_KM", 20) };
+            const maxRouteKm = num("SHADE_MAX_ROUTE_KM", 5);
             const e = endpoint(env("OVERPASS_URL"), PUBLIC_DEFAULTS.overpass);
             return e ? { kind: "overpass" as const, endpoint: e, maxRouteKm, timeoutMs: num("SHADE_TIMEOUT_MS", 35_000) } : null;
           })(),

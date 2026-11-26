@@ -130,7 +130,7 @@ describe("OpenStreetMap の線路による電車の経路（推定）", () => {
     const providers: Providers = {
       geocoder: null,
       suggester: null,
-      street: { car: null },
+      street: { car: null, walk: null },
       transit: new OsmRailTransitProvider(net),
       weather: null,
       wbgt: null,

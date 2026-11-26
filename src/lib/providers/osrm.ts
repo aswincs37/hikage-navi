@@ -7,8 +7,8 @@ import { addSeconds, toTokyoIso } from "@/lib/time/tokyo";
 import type { StreetRoutingProvider } from "./types";
 
 /**
- * OSRM（Open Source Routing Machine）アダプター。徒歩・自転車・自動車それぞれ別のプロファイル
- * （別サーバーまたは別プロファイル名）を使う。徒歩経路を自転車に流用しない。
+ * OSRM（Open Source Routing Machine）アダプター。徒歩と自動車はそれぞれ別のプロファイル
+ * （別サーバーまたは別プロファイル名）を使う。
  *
  * OSRM は時刻による渋滞を考慮しないため、所要時間は出発時刻に依存しない。
  */
@@ -27,7 +27,7 @@ interface OsrmResponse {
 export class OsrmRoutingProvider implements StreetRoutingProvider {
   readonly id: string;
   constructor(
-    private readonly mode: "car",
+    private readonly mode: "car" | "walk",
     private readonly endpoint: Endpoint,
     private readonly http: { timeoutMs: number; userAgent: string },
     private readonly profile = "driving",
@@ -59,7 +59,7 @@ export class OsrmRoutingProvider implements StreetRoutingProvider {
 
 export function normaliseOsrm(
   data: OsrmResponse,
-  mode: "car",
+  mode: "car" | "walk",
   departure: Date,
   providerId: string,
   publicDemo = false,
@@ -87,7 +87,8 @@ export function normaliseOsrm(
         legs: [
           {
             mode,
-            outdoor: false,
+            // 徒歩はすべて屋外（日差し・建物の日陰を判定する）。車は車内
+            outdoor: mode === "walk",
             startTime: toTokyoIso(departure),
             endTime: toTokyoIso(end),
             durationSec: r.duration,
@@ -100,7 +101,7 @@ export function normaliseOsrm(
         endTime: toTokyoIso(end),
         durationSec: r.duration,
         distanceM: r.distance,
-        walkingSec: 0,
+        walkingSec: mode === "walk" ? r.duration : 0,
         source: {
           provider: providerId,
           kind: "provider_route" as const,

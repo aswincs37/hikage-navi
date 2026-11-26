@@ -31,6 +31,13 @@ export function ModeIcon({ mode }: { mode: TransportMode }) {
           <circle cx="17" cy="14.5" r="0.8" fill="currentColor" />
         </svg>
       );
+    case "walk":
+      return (
+        <svg {...common}>
+          <circle cx="13" cy="4.5" r="1.8" />
+          <path d="M10.5 21l2-6.5L15 17v4M12.5 14.5L13 9l-3.5 2.5V15M13 9l2.5 3H18" />
+        </svg>
+      );
   }
 }
 

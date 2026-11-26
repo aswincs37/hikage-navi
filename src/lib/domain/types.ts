@@ -3,9 +3,12 @@
  * 各プロバイダーのレスポンス形式はアダプター内に閉じ込め、ここで定義する型だけを外に出す。
  */
 
-/** 検索できる移動手段。道路（車・バス）と電車のみ。徒歩・自転車は対象外（電車の乗り換えの徒歩区間は LegMode の "walk"） */
-export type TransportMode = "train" | "bus" | "car";
-export const TRANSPORT_MODES: readonly TransportMode[] = ["train", "bus", "car"];
+/**
+ * 検索できる移動手段。道路（車・バス）、電車、徒歩。自転車は対象外。
+ * 徒歩は「日陰の多い道を選ぶ」ための検索で、座席の左右は出さない（電車の乗り換えの徒歩区間も LegMode の "walk"）。
+ */
+export type TransportMode = "train" | "bus" | "car" | "walk";
+export const TRANSPORT_MODES: readonly TransportMode[] = ["train", "bus", "car", "walk"];
 
 /** [経度, 緯度]（GeoJSON と同じ順序） */
 export type LonLat = [number, number];

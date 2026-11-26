@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { available, type RouteAlternative, type WbgtSample, type WeatherSample } from "@/lib/domain/types";
-import { compareDepartures, searchJourney } from "@/lib/journey/search";
+import { compareDepartures, rankingPreferences, searchJourney } from "@/lib/journey/search";
 import type { Providers } from "@/lib/providers/registry";
 import { ProviderError } from "@/lib/http/fetch";
 import { toTokyoIso } from "@/lib/time/tokyo";
@@ -44,7 +44,7 @@ function providers(over: Partial<Providers> = {}): Providers {
   return {
     geocoder: null,
     suggester: null,
-    street: { car: { id: "fake-car", route: async (_o, _d, dep) => carRoutes(dep) } },
+    street: { car: { id: "fake-car", route: async (_o, _d, dep) => carRoutes(dep) }, walk: null },
     transit: { id: "fake-transit", plan: async (_o, _d, dep) => trainRoutes(dep) },
     weather: weatherAt(29, 7),
     wbgt: null,
@@ -123,7 +123,7 @@ describe("searchJourney", () => {
   });
 
   it("未設定の移動手段は unsupported", async () => {
-    const r = await searchJourney(req({ mode: "car" }), providers({ street: { car: null } }), NOW);
+    const r = await searchJourney(req({ mode: "car" }), providers({ street: { car: null, walk: null } }), NOW);
     expect(r.status).toBe("unsupported");
   });
 
@@ -141,10 +141,48 @@ describe("searchJourney", () => {
   });
 });
 
+describe("徒歩（日陰の多い道）", () => {
+  /** 東向き（午後は太陽を背に）と、南向き（正午は太陽に向かう）の2本 */
+  function walkRoutes(departure: Date): RouteAlternative[] {
+    return [
+      route("walk-0", [{ ...leg("walk", line([139.7, 35.68], "east", 1000), departure, 780), outdoor: true }]),
+      route("walk-1", [{ ...leg("walk", line([139.7, 35.68], "north", 1100), departure, 840), outdoor: true }]),
+    ].map((r) => ({ ...r, mode: "walk" as const, walkingSec: r.durationSec }));
+  }
+  const walkProvider = { id: "fake-foot", route: async (_o: unknown, _d: unknown, dep: Date) => walkRoutes(dep) };
+
+  it("徒歩の経路サーバーを使い、全区間を屋外として日差しを評価する", async () => {
+    const r = await searchJourney(req({ mode: "walk", preferences: [] }), providers({ street: { car: null, walk: walkProvider } }), NOW);
+    expect(r.status).toBe("ok");
+    expect(r.routes).toHaveLength(2);
+    for (const e of r.routes) {
+      expect(e.exposure.outdoorMin).toBeGreaterThan(0);
+      expect(e.vehicleSides).toEqual([]); // 座席の左右は出さない
+    }
+    // 何も選ばなければ「日差しを避ける」＋バランスで並べ、そのことを示す
+    expect(r.ranking!.appliedPreferences).toEqual(["minimise_sun", "balanced"]);
+  });
+
+  it("徒歩の経路サーバーが無ければ unsupported（車の設定とは無関係）", async () => {
+    const r = await searchJourney(req({ mode: "walk" }), providers({ street: { car: carProviderForTest(), walk: null } }), NOW);
+    expect(r.status).toBe("unsupported");
+  });
+
+  it("選んだ希望条件があればそれを使い、徒歩以外では既定の希望条件を足さない", () => {
+    expect(rankingPreferences({ mode: "walk", preferences: [] })).toEqual(["minimise_sun", "balanced"]);
+    expect(rankingPreferences({ mode: "walk", preferences: ["minimise_time"] })).toEqual(["minimise_time"]);
+    expect(rankingPreferences({ mode: "train", preferences: [] })).toEqual([]);
+  });
+});
+
+function carProviderForTest() {
+  return { id: "fake-car", route: async (_o: unknown, _d: unknown, dep: Date) => carRoutes(dep) };
+}
+
 describe("compareDepartures", () => {
   it("道路の経路は1回だけ取得し、出発時刻をずらして再計算する", async () => {
     let calls = 0;
-    const p = providers({ street: { car: { id: "c", route: async (_o, _d, dep) => { calls++; return carRoutes(dep); } } } });
+    const p = providers({ street: { car: { id: "c", route: async (_o, _d, dep) => { calls++; return carRoutes(dep); } }, walk: null } });
     const r = await compareDepartures(req({ mode: "car" }), ["06:00", "12:00", "20:00"], p, NOW);
     expect(calls).toBe(1);
     expect(r.durationsAreTimeIndependent).toBe(true);
@@ -174,8 +212,9 @@ describe("入力検証", () => {
   it.each([
     [{ ...body, origin: { lat: 95, lon: 139 } }, "origin.lat"],
     [{ ...body, mode: "plane" }, "mode"],
-    [{ ...body, mode: "walk" }, "mode"],
     [{ ...body, mode: "cycle" }, "mode"],
+    // 徒歩は 20km まで（日陰を選ぶための検索。遠ければ電車・車を案内する）
+    [{ ...body, mode: "walk", destination: { lat: 35.68, lon: 139.95 } }, "destination"],
     [{ ...body, departure: "2026-02-30T10:00" }, "departure"],
     [{ ...body, departure: "2026-06-01T10:00" }, "departure"],
     [{ ...body, departure: "2026-09-01T10:00" }, "departure"],
