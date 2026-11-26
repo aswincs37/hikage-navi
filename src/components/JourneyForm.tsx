@@ -136,17 +136,19 @@ export function JourneyForm({ initial, showMap = true, transitAvailable = false 
 
   const tripRow = "flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-surface-2 active:bg-surface-2";
   const straightKm = origin && destination ? haversineM([origin.lon, origin.lat], [destination.lon, destination.lat]) / 1000 : null;
-  // 実際の道のり（道路・線路）。取得できるまでは直線の点線
+  // 実際の道のり（道路・線路）。取得できるまでは地図にピンだけを表示し、「道のりを調べています」と出す
   // 電車は選んだ出発時刻で調べる（「今すぐ」は毎分取り直さないよう、時単位にまとめる）
   const previewDeparture = leaveNow ? `${nowDeparture.slice(0, 14)}00` : `${date}T${time}`;
-  const preview = usePreviewRoute(origin, destination, mode, previewDeparture, showMap);
+  const { preview, loading: previewLoading } = usePreviewRoute(origin, destination, mode, previewDeparture, showMap);
   const previewRoutes = useMemo<MapRoute[]>(
     () => (preview ? [{ id: PREVIEW_ID, legs: preview.legs.map((l) => ({ mode: l.mode, outdoor: false, geometry: l.geometry })) }] : NO_ROUTES),
     [preview],
   );
   const distanceLabel = preview
     ? m.home.routeDistance(preview.distanceM / 1000, formatDuration(preview.durationSec))
-    : straightKm !== null
+    : previewLoading
+      ? m.home.routeLoading
+      : straightKm !== null
       ? m.home.straightDistance(straightKm)
       : null;
 
@@ -245,7 +247,7 @@ export function JourneyForm({ initial, showMap = true, transitAvailable = false 
 
             {showMap && (origin || destination) && (
               <div className="overflow-hidden rounded-lg border border-line lg:hidden">
-                <MapOnDemand routes={previewRoutes} selectedId={PREVIEW_ID} origin={origin} destination={destination} summary={m.home.mapPreviewLabel} className="h-44" />
+                <MapOnDemand routes={previewRoutes} selectedId={PREVIEW_ID} origin={origin} destination={destination} summary={m.home.mapPreviewLabel} loading={previewLoading && !!origin && !!destination} className="h-44" />
                 {distanceLabel && <p className="num border-t border-line bg-surface-2 px-3 py-1.5 text-xs text-muted">{distanceLabel}</p>}
               </div>
             )}
@@ -394,7 +396,7 @@ export function JourneyForm({ initial, showMap = true, transitAvailable = false 
             <span className="text-sm font-bold text-ink">{m.form.mapPreview}</span>
             {distanceLabel && <span className="num text-xs text-muted">{distanceLabel}</span>}
           </div>
-          <MapOnDemand routes={previewRoutes} selectedId={PREVIEW_ID} origin={origin} destination={destination} summary={m.home.mapPreviewLabel} className="h-[540px]" />
+          <MapOnDemand routes={previewRoutes} selectedId={PREVIEW_ID} origin={origin} destination={destination} summary={m.home.mapPreviewLabel} loading={previewLoading && !!origin && !!destination} className="h-[540px]" />
         </div>
       )}
     </div>

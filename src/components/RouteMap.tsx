@@ -31,6 +31,8 @@ interface Props {
   /** スクリーンリーダー向けの地図の要約 */
   summary: string;
   className?: string;
+  /** 経路を読み込み中（検索前の地図）。地図の上に小さな読み込み表示を出す */
+  loading?: boolean;
 }
 
 const gsiStyle = (tilesLabel: string) => ({
@@ -71,7 +73,7 @@ function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#888";
 }
 
-export function RouteMap({ routes, selectedId, segments, origin, destination, onSelect, summary, className = "h-72 sm:h-96" }: Props) {
+export function RouteMap({ routes, selectedId, segments, origin, destination, onSelect, summary, className = "h-72 sm:h-96", loading = false }: Props) {
   const { m } = useI18n();
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
@@ -124,22 +126,8 @@ export function RouteMap({ routes, selectedId, segments, origin, destination, on
           map.addSource("routes", { type: "geojson", data: EMPTY });
           map.addSource("segments", { type: "geojson", data: EMPTY });
           map.addSource("vehicle-sides", { type: "geojson", data: EMPTY });
-          // 検索前（経路がまだ無い）: 出発地と目的地を結ぶ直線（点線）。実際の経路ではないことが分かるよう点線にする
-          map.addSource("preview", { type: "geojson", data: EMPTY });
-          map.addLayer({
-            id: "preview-line-casing",
-            type: "line",
-            source: "preview",
-            paint: { "line-color": "#ffffff", "line-width": 7, "line-opacity": 0.9 },
-            layout: { "line-cap": "round" },
-          });
-          map.addLayer({
-            id: "preview-line",
-            type: "line",
-            source: "preview",
-            paint: { "line-color": ai, "line-width": 3.5, "line-dasharray": [2, 1.6] },
-            layout: { "line-cap": "round" },
-          });
+          // 経路がまだ無い間（検索前の地図で道のりを読み込み中など）は、出発地と目的地のピンだけを表示する。
+          // 直線は実際の道のりと誤解されるため描かない
           map.addLayer({
             id: "routes-other",
             type: "line",
@@ -257,17 +245,6 @@ export function RouteMap({ routes, selectedId, segments, origin, destination, on
     }
     (map.getSource("segments") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: segFeatures });
     (map.getSource("vehicle-sides") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: sideFeatures });
-    const previewFeatures =
-      routes.length === 0 && origin && destination
-        ? [
-            {
-              type: "Feature" as const,
-              properties: {},
-              geometry: { type: "LineString" as const, coordinates: [[origin.lon, origin.lat], [destination.lon, destination.lat]] },
-            },
-          ]
-        : [];
-    (map.getSource("preview") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: previewFeatures });
 
     import("maplibre-gl").then(({ Marker, LngLatBounds }) => {
       if (cancelled) return;
@@ -280,8 +257,11 @@ export function RouteMap({ routes, selectedId, segments, origin, destination, on
         el.style.cssText = `background:${bg};color:#fff;font-weight:700;font-size:12px;padding:2px 8px;border-radius:999px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2)`;
         markers.current.push(new Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map));
       };
-      if (origin) addMarker(origin, m.map.origin, "#2f6b99");
-      if (destination) addMarker(destination, m.map.destination, "#2a7a63");
+      // 経路の読み込み中はピンも出さず、経路と一緒に表示する（ピンだけが先に出ないように）
+      if (!loading) {
+        if (origin) addMarker(origin, m.map.origin, "#2f6b99");
+        if (destination) addMarker(destination, m.map.destination, "#2a7a63");
+      }
 
       const pts: LonLat[] = routes.flatMap((r) => r.legs.flatMap((l) => l.geometry));
       if (origin) pts.push([origin.lon, origin.lat]);
@@ -297,12 +277,20 @@ export function RouteMap({ routes, selectedId, segments, origin, destination, on
     return () => {
       cancelled = true;
     };
-  }, [ready, routes, selectedId, segments, origin, destination, m]);
+  }, [ready, routes, selectedId, segments, origin, destination, m, loading]);
 
   return (
     <figure className="relative overflow-hidden bg-surface-2">
       <div ref={container} className={`w-full ${className}`} role="img" aria-label={summary} />
       {failed && <p className="absolute inset-0 grid place-items-center p-4 text-sm text-muted">{m.map.failed}</p>}
+      {loading && !failed && (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center" role="status">
+          <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/95 px-3 py-1.5 text-xs font-bold text-ink shadow-sm">
+            <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-ai/25 border-t-ai" aria-hidden="true" />
+            {m.home.routeLoading}
+          </span>
+        </div>
+      )}
       {segments && segments.length > 0 && (
         <figcaption className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line bg-surface px-3 py-2 text-xs text-muted">
           {segments.some((s) => s.outdoor) && (
