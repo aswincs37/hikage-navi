@@ -520,6 +520,7 @@ export const en: Messages = {
   home: {
     mapPreviewLabel: "Map of the selected start and destination",
     straightDistance: (km: number) => `About ${km < 10 ? km.toFixed(1) : Math.round(km)} km in a straight line`,
+    routeLoading: "Finding the route…",
     routeDistance: (km: number, duration: string) => `About ${km < 10 ? km.toFixed(1) : Math.round(km)} km, about ${duration}`,
     introTitle: "Make hot-day travel a little easier.",
     introBody:

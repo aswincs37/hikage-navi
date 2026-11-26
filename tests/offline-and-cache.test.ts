@@ -4,7 +4,8 @@ import type { JourneySearchResult } from "@/lib/domain/types";
 import { TtlCache } from "@/lib/http/memoCache";
 import { clearRecent } from "@/lib/journey/recent";
 import { listSaved, readSaved, saveResult } from "@/lib/journey/savedResults";
-import { previewQuery } from "@/lib/journey/usePreviewRoute";
+import { previewQuery, usePreviewRoute } from "@/lib/journey/usePreviewRoute";
+import { act, renderHook } from "@testing-library/react";
 
 const result = (originLabel: string): JourneySearchResult => ({
   request: {
@@ -74,5 +75,46 @@ describe("previewQuery", () => {
   });
   it("ignores the time of day for car routes so the result can be reused", () => {
     expect(previewQuery(o, d, "car", "2026-11-21T08:30")).toBe(previewQuery(o, d, "car", "2026-11-21T19:05"));
+  });
+});
+
+describe("map preview route", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("retries a temporary server failure instead of keeping the straight line", async () => {
+    vi.useFakeTimers();
+    const preview = { legs: [{ mode: "rail", geometry: [[139.76, 35.68], [139.7, 35.6], [139.62, 35.46]] }], distanceM: 30000, durationSec: 1800 };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("busy", { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(preview), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const o = { lat: 35.6811, lon: 139.7671, label: "東京駅" };
+    const d = { lat: 35.4661, lon: 139.6225, label: "横浜駅" };
+    const { result } = renderHook(() => usePreviewRoute(o, d, "train", "2026-11-26T13:00"));
+    expect(result.current).toEqual({ preview: null, loading: true });
+    await act(() => vi.advanceTimersByTimeAsync(700)); // 入力待ち → 1回目（503）
+    expect(result.current).toEqual({ preview: null, loading: true }); // まだ読み込み中（直線は出さない）
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(2_100)); // 取り直し
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.current.loading).toBe(false);
+    expect(result.current.preview?.legs[0]!.geometry).toHaveLength(3);
+  });
+
+  it("does not keep a 'no route' answer in sessionStorage, so a reload asks again", async () => {
+    vi.useFakeTimers();
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response('{"error":"no_route"}', { status: 404 })));
+    const o = { lat: 35.1, lon: 136.9 };
+    const d = { lat: 35.2, lon: 136.95 };
+    const { result } = renderHook(() => usePreviewRoute(o, d, "train", "2026-11-26T13:00"));
+    await act(() => vi.advanceTimersByTimeAsync(700));
+    expect(result.current).toEqual({ preview: null, loading: false });
+    const stored = JSON.parse(sessionStorage.getItem("hikage:preview") ?? "[]") as [string, unknown][];
+    expect(stored.some(([, v]) => v === null)).toBe(false);
   });
 });

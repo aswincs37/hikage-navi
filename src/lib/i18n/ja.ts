@@ -519,6 +519,7 @@ export const ja = {
   home: {
     mapPreviewLabel: "選択した出発地・目的地の地図",
     straightDistance: (km: number) => `直線距離 約${km < 10 ? km.toFixed(1) : Math.round(km)}km`,
+    routeLoading: "道のりを調べています…",
     routeDistance: (km: number, duration: string) => `道のり 約${km < 10 ? km.toFixed(1) : Math.round(km)}km・約${duration}`,
     introTitle: "暑い日の移動を、少しでも楽に。",
     introBody:
