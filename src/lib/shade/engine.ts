@@ -9,7 +9,8 @@ import { pointInPolygonXY, rayPolygonDistance, toLocalXY } from "@/lib/geo/geome
  *
  * 判定の原則:
  * - 高さが分かる建物が遮る → "shaded"
- * - 高さ不明の建物が光線上にある（かつ既知の建物では遮られない） → "unknown"
+ * - 高さ不明の建物でも、最低限の高さ（平屋の 2.5m）で遮れる → "shaded"（理由 "building_shadow_min_height"）
+ * - 高さ不明の建物が光線上にあり、最低限の高さでは遮れない（それより高ければ遮るかもしれない） → "unknown"
  * - 近くに建物データが全く無い → "unknown"（データが無いことは日なたの根拠にならない）
  * - 光線上に建物が無い → "exposed"（ただし樹木・地形・アーケード等は考慮していない）
  */
@@ -19,6 +20,12 @@ export interface Building {
   ring: LonLat[];
   heightM: number | null;
   heightSource: "height_tag" | "levels_estimate" | "none";
+  /**
+   * 高さが不明（heightM が null）でも確実に言える最低限の高さ（m）。
+   * 壁のある普通の建物なら平屋でもこれ以上あるため、これで遮れるなら日陰と言える。
+   * 物置・カーポート・屋根だけの構造物など、低い・壁がないかもしれないものは 0（省略時も 0）。
+   */
+  minHeightM?: number;
 }
 
 export interface ShadeModelOptions {
@@ -110,6 +117,10 @@ export class ShadeModel {
       const d = rayPolygonDistance(dir, ring, R);
       if (d === null) continue;
       if (p.b.heightM === null) {
+        // 高さ不明でも、最低限の高さ（平屋）で遮れるなら日陰と言える。遮れなければ、もっと高いかもしれないので不明
+        if ((p.b.minHeightM ?? 0) - this.options.observerHeightM > d * tanEl) {
+          return { state: "shaded", reason: "building_shadow_min_height", usedMinimumHeight: true };
+        }
         unknownHit = true;
         continue;
       }
@@ -136,12 +147,37 @@ export function parseHeightTag(v: string | undefined): number | null {
 /** 1階あたりの高さの仮定値（m）。階数からの推定は "levels_estimate" として区別する */
 export const ASSUMED_STOREY_HEIGHT_M = 3;
 
-export function buildingHeightFromTags(tags: Record<string, string>): Pick<Building, "heightM" | "heightSource"> {
+/**
+ * 高さが分からない建物でも確実に言える最低限の高さ（m）。平屋の軒の高さよりやや低めにとる
+ * （1階あたりの仮定値 3m より控えめにし、影を過大に見積もらないようにする）
+ */
+export const MIN_BUILDING_HEIGHT_M = 2.5;
+
+/**
+ * 最低限の高さを仮定しない building=* の値。2.5m より低いことがある、壁が無い（屋根だけ）、
+ * 光を通す、宙に浮いている、まだ建っていない・崩れている、など
+ */
+const NO_MIN_HEIGHT_TYPES = new Set([
+  "roof", "carport", "shed", "hut", "kiosk", "container", "greenhouse", "glasshouse", "tent", "static_caravan",
+  "garage", "garages", "bunker", "ruins", "construction", "proposed", "demolished", "abandoned", "collapsed",
+  "bridge", "no", "toilets", "shelter", "transformer_tower", "storage_tank", "silo",
+]);
+
+/** 高さ不明の建物の最低限の高さ。building=* の普通の建物で、地面から建っているものだけ */
+function minHeightFromTags(tags: Record<string, string>): number {
+  const type = tags["building"];
+  if (!type) return 0; // building:part だけ（建物の一部。上の階だけの部分などがある）
+  if (NO_MIN_HEIGHT_TYPES.has(type)) return 0;
+  if (tags["min_height"] || tags["building:min_level"]) return 0; // 宙に浮いた部分（ピロティ・渡り廊下など）
+  return MIN_BUILDING_HEIGHT_M;
+}
+
+export function buildingHeightFromTags(tags: Record<string, string>): Pick<Building, "heightM" | "heightSource" | "minHeightM"> {
   const h = parseHeightTag(tags["height"]);
   if (h !== null) return { heightM: h, heightSource: "height_tag" };
   const levels = Number(tags["building:levels"]);
   if (Number.isFinite(levels) && levels > 0 && levels < 200) {
     return { heightM: levels * ASSUMED_STOREY_HEIGHT_M, heightSource: "levels_estimate" };
   }
-  return { heightM: null, heightSource: "none" };
+  return { heightM: null, heightSource: "none", minHeightM: minHeightFromTags(tags) };
 }

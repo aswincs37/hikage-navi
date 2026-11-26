@@ -122,6 +122,7 @@ export function summariseExposure(
   let shaded = 0;
   let unknown = 0;
   let usedEstimatedHeight = false;
+  let usedMinimumHeight = false;
   const rel: Record<RelativeSunSide, number> = { front: 0, right: 0, back: 0, left: 0, overhead: 0, none: 0 };
   for (const s of segments) {
     if (!s.outdoor) continue;
@@ -133,6 +134,7 @@ export function summariseExposure(
     else if (s.shade.state === "exposed") exposed += s.durationSec;
     else unknown += s.durationSec;
     if (s.shade.usedEstimatedHeight) usedEstimatedHeight = true;
+    if (s.shade.usedMinimumHeight) usedMinimumHeight = true;
   }
 
   const assumptions = [
@@ -142,6 +144,8 @@ export function summariseExposure(
     "trees_not_modelled",
   ];
   if (usedEstimatedHeight) assumptions.push("height_from_levels_3m");
+  // 最低限の高さは控えめな仮定（実際はもっと高い）なので、信頼度は下げない
+  if (usedMinimumHeight) assumptions.push("unknown_height_at_least_one_storey_2_5m");
   const missing: string[] = [];
   if (context.shadeMissingReason) missing.push(`shade:${context.shadeMissingReason}`);
   if (!context.hasWeather) missing.push("weather");

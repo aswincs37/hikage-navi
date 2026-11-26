@@ -264,6 +264,7 @@ export const ja = {
   },
   shadeReasons: {
     building_shadow: "建物の影",
+    building_shadow_min_height: "建物の影（平屋の高さでも影になる）",
     inside_building: "屋根・建物の下",
     no_obstruction_found: "遮るものが見つからない",
     obstruction_height_unknown: "建物の高さが不明",

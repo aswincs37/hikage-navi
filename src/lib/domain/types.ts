@@ -140,6 +140,8 @@ export type ShadeState = "shaded" | "exposed" | "unknown" | "night";
 
 export type ShadeReason =
   | "building_shadow"
+  /** 高さ不明の建物だが、平屋（2.5m）と仮定しても遮る */
+  | "building_shadow_min_height"
   | "inside_building"
   | "no_obstruction_found"
   | "obstruction_height_unknown"
@@ -155,6 +157,8 @@ export interface ShadeSample {
   reason: ShadeReason;
   /** 高さが階数からの推定だった場合 true */
   usedEstimatedHeight?: boolean;
+  /** 高さ不明の建物に最低限の高さ（平屋 2.5m）を仮定して日陰と判定した場合 true */
+  usedMinimumHeight?: boolean;
 }
 
 // ---------------------------------------------------------------- 気象
