@@ -36,6 +36,13 @@ describe("OSRM", () => {
     expect(r!.walkingSec).toBe(0);
   });
 
+  it("徒歩は全区間を屋外とし、徒歩時間＝所要時間", () => {
+    const [r] = normaliseOsrm(fixture, "walk", t("2026-07-01T09:00"), "osrm-walk");
+    expect(r!.id).toBe("walk-0");
+    expect(r!.legs[0]!).toMatchObject({ mode: "walk", outdoor: true });
+    expect(r!.walkingSec).toBe(240);
+  });
+
   it("annotation が無い場合は距離比例で配分する", () => {
     const noAnn = { ...fixture, routes: [{ ...fixture.routes[0]!, legs: [{}] }] };
     const [r] = normaliseOsrm(noAnn, "car", t("2026-07-01T09:00"), "osrm-car");

@@ -33,7 +33,7 @@ Returns `{ query, results: [{ lat, lon, label, category?, source }] }`.
   "origin": { "lat": 35.65833, "lon": 139.69957, "label": "渋谷駅" },
   "destination": { "lat": 35.66521, "lon": 139.71226, "label": "表参道駅" },
   "departure": "2026-10-29T12:00",
-  "mode": "train | bus | car",
+  "mode": "train | bus | car | walk",
   "preferences": ["balanced","minimise_sun","prefer_shade","minimise_outdoor","minimise_time","reduce_walking","fewer_transfers","scenic"]
 }
 ```

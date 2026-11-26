@@ -110,4 +110,34 @@ describe("rankRoutes", () => {
   it("候補が無ければ空", () => {
     expect(rankRoutes([], ["balanced"]).ranked).toEqual([]);
   });
+
+  it("意味のある差（2分）に満たない日差しの差では遠回りを勧めず、速い方を上にする", () => {
+    // 徒歩: 日差しが1分少ないだけで5分遠回りの経路 → 差が無いものとして所要時間で決まる
+    const tiny = rankRoutes(
+      [evaluated("detour", { durationMin: 25, sunUpOutdoorMin: 25, shadedMin: 5 }), evaluated("direct", { durationMin: 20, sunUpOutdoorMin: 20 })],
+      ["minimise_sun", "balanced"],
+    );
+    expect(tiny.ranked[0]!.routeId).toBe("direct");
+    // 日差しが8分少ないなら、日差しを避ける方を勧める
+    const big = rankRoutes(
+      [evaluated("detour", { durationMin: 25, sunUpOutdoorMin: 25, shadedMin: 18, shadeCoverage: 1 }), evaluated("direct", { durationMin: 20, sunUpOutdoorMin: 20, shadedMin: 5, shadeCoverage: 1 })],
+      ["minimise_sun", "balanced"],
+    );
+    expect(big.ranked[0]!.routeId).toBe("detour");
+    expect(big.ranked[0]!.reasons.map((x) => x.code)).toContain("less_sun");
+  });
+
+  it("日陰がどの候補でも判定できていなければ、短いだけの経路を「日差しが少ない」とは説明しない", () => {
+    const r = rankRoutes(
+      [
+        evaluated("long", { durationMin: 82, sunUpOutdoorMin: 82, unknownShadeMin: 82, shadeCoverage: 0 }),
+        evaluated("short", { durationMin: 77, sunUpOutdoorMin: 77, unknownShadeMin: 77, shadeCoverage: 0 }),
+      ],
+      ["minimise_sun", "balanced"],
+    );
+    expect(r.ranked[0]!.routeId).toBe("short");
+    const codes = r.ranked[0]!.reasons.map((x) => x.code);
+    expect(codes).toContain("shorter_duration");
+    expect(codes).not.toContain("less_sun");
+  });
 });

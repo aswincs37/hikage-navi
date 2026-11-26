@@ -11,6 +11,7 @@ import type {
  * 希望条件に基づく透明な重み付き順位付け。
  *
  * - 各指標を候補内で最小〜最大に正規化（0=最良, 1=最悪）し、重み付き平均で並べる。
+ *   候補間の差が MEANINGFUL_DIFF 未満の指標は、差が無いもの（全候補 0）とする。
  * - 一部の候補で指標が欠けている場合、その候補は当該指標を「最も不利」として扱う（データ欠損で有利にならない）。
  * - 全候補で欠けている指標・対象外の指標は使わず、理由とともに ignoredPreferences に入れる。
  * - スコアは候補同士の相対比較であり、安全性や快適さを保証するものではない。暑さの警告とは独立。
@@ -99,7 +100,9 @@ export function rankRoutes(routes: EvaluatedRoute[], preferences: Preference[]):
       if (v === null) {
         normalised[i]![k] = 1;
         missing[i]!.push(k);
-      } else if (max === min) {
+      } else if (max - min < MEANINGFUL_DIFF[k]) {
+        // 候補間の差が意味のある大きさ（説明に使う最小の差）に満たない指標は、差が無いものとして扱う
+        // （例: 日差しが30秒少ないだけの遠回りを勧めない。同点なら所要時間の短い方が上になる）
         normalised[i]![k] = 0;
       } else {
         const n = (v - min) / (max - min);
@@ -128,7 +131,10 @@ export function rankRoutes(routes: EvaluatedRoute[], preferences: Preference[]):
   } else {
     const top = scored[0]!;
     const second = scored[1]!;
-    ranked[0]!.reasons = explain(metrics[top.i]!, metrics[second.i]!, used, missing[top.i]!);
+    // 日陰がどの候補でも全く判定できていなければ、「日差しの可能性が少ない」は屋外時間が短いだけなので理由に挙げない
+    const shadeKnown = routes.some((r) => r.exposure.shadeCoverage > 0);
+    const explainable = shadeKnown ? used : used.filter((k) => k !== "potentialSunMin");
+    ranked[0]!.reasons = explain(metrics[top.i]!, metrics[second.i]!, explainable, missing[top.i]!);
   }
 
   return { ranked, appliedPreferences: applied, ignoredPreferences: ignored, weights };

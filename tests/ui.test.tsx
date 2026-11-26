@@ -61,15 +61,25 @@ describe("JourneyForm", () => {
     expect(state!.origin.label).toBe("A駅");
   });
 
-  it("移動手段は道路（車・バス）と電車のみ。徒歩・自転車は無く、時刻表がなければ電車は準備中として選べない", () => {
+  it("移動手段は道路（車・バス）・電車・徒歩。自転車は無く、設定が無い手段は準備中として選べない", () => {
     render(<JourneyForm showMap={false} initial={{ mode: "bus" }} />);
-    expect(screen.queryByLabelText(/徒歩/)).toBeNull();
     expect(screen.queryByLabelText(/自転車/)).toBeNull();
     expect(screen.getByLabelText(/車・バス/)).toBeChecked();
     expect(screen.getByLabelText(/電車/)).toBeDisabled();
-    expect(screen.getAllByRole("radio", { name: /車・バス|電車/ })).toHaveLength(2);
+    expect(screen.getByLabelText(/徒歩/)).toBeDisabled();
+    expect(screen.getAllByRole("radio", { name: /車・バス|電車|徒歩/ })).toHaveLength(3);
     // 道路では順位に反映できる希望条件がないため表示しない
     expect(screen.queryByText("重視すること（任意・複数選択可）")).toBeNull();
+  });
+
+  it("徒歩の経路サーバーがあれば徒歩を選べ、日陰の希望条件と案内を出す", () => {
+    render(<JourneyForm showMap={false} walkAvailable />);
+    const walk = screen.getByLabelText(/徒歩/);
+    expect(walk).toBeEnabled();
+    fireEvent.click(walk);
+    expect(walk).toBeChecked();
+    expect(screen.getByText(/日陰の多い道を探します/)).toBeInTheDocument();
+    expect(screen.getByText("日陰の多い道")).toBeInTheDocument();
   });
 
   it("地名検索が失敗したら案内を表示する", async () => {
@@ -143,7 +153,7 @@ describe("最近の検索", () => {
     expect(parseRecent(raw)[0]).toMatchObject({ origin: null, destination: b });
     expect(parseRecent(JSON.stringify([{ origin: null, destination: { lat: "x" }, mode: "car" }]))).toEqual([]);
     // 以前の徒歩・自転車の履歴は表示しない
-    expect(parseRecent(JSON.stringify([{ origin: null, destination: b, mode: "walk", at: 1 }]))).toEqual([]);
+    expect(parseRecent(JSON.stringify([{ origin: null, destination: b, mode: "cycle", at: 1 }]))).toEqual([]);
   });
 
   it("検索すると例の代わりに最近の検索を表示し、押すと入力される。現在地の座標は保存しない", async () => {
@@ -226,7 +236,7 @@ describe("表示コンポーネント", () => {
     expect(fromQuery(new URLSearchParams(toQuery(s)))).toEqual({ ...s, destination: { ...s.destination, label: undefined } });
     expect(fromQuery(new URLSearchParams("olat=abc"))).toBeNull();
     // 徒歩・自転車は検索できない
-    expect(fromQuery(new URLSearchParams(toQuery(s).replace("m=train", "m=walk")))).toBeNull();
+    expect(fromQuery(new URLSearchParams(toQuery(s).replace("m=train", "m=cycle")))).toBeNull();
   });
 
   it("共有リンクの長すぎる地名は、サーバーの上限（200文字）で切る", () => {

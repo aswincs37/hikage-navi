@@ -10,7 +10,7 @@ export const en: Messages = {
     footerTagline: "A new way to travel, chosen by shade and heat",
   },
   meta: {
-    home: "For hot-day travel in Japan. Enter where you're going to compare sunlight, building shade, temperature, UV and the heat index (WBGT) for each route, and see which side of the train or bus gets the sun. Free, no sign-up.",
+    home: "For hot-day travel in Japan. Enter where you're going to compare sunlight, building shade, temperature, UV and the heat index (WBGT) for each route, see which side of the train or bus gets the sun, or find the shadiest way on foot. Free, no sign-up.",
     howItWorks: "How Hikage Navi works: how it combines astronomical sun-position calculations, shade estimated from map building data, weather forecasts and the Ministry of the Environment heat index for each section of a route.",
     about: "Hikage Navi is a route guide that lets you choose how to travel by sunlight and heat. It labels forecasts, calculations and estimates separately and never makes up data. See what it supports and why.",
     dataSources: "Where Hikage Navi's data comes from: routing, place search and buildings (OpenStreetMap), weather (Open-Meteo), heat index (Ministry of the Environment), maps (GSI) and their terms of use.",
@@ -61,6 +61,7 @@ export const en: Messages = {
     priorities: "Priorities (optional, choose any)",
     prioritiesHelp: "Priorities without enough data are not used for ranking (we'll tell you on the results page).",
     submit: "Find the shady seat",
+    submitWalk: "Find the shady way",
     presetsLabel: "Try a popular trip",
     mapPreview: "Map preview",
     autoCalc: "Sun & shade calculated automatically",
@@ -80,6 +81,7 @@ export const en: Messages = {
     train: "Train",
     bus: "Bus",
     car: "Road",
+    walk: "Walk",
   },
   legModes: {
     walk: "Walk",
@@ -499,6 +501,7 @@ export const en: Messages = {
     legendSideLeft: "Sun on the left",
     legendSideRight: "Sun on the right",
     legendSideOther: "No side / underground / night",
+    walkHintLong: "Finds the shadiest way on foot (estimated from building shadows; trees are not included)",
     roadHintLong: "Cars, buses, taxis and other road vehicles",
     trainEstimate: "Train times are approximate (estimated from track distance, not a timetable). The seat side comes from the direction of the tracks.",
   },

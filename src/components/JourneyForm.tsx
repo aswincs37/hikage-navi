@@ -15,14 +15,17 @@ import { MapOnDemand } from "./MapOnDemand";
 import { PlaceField } from "./PlaceField";
 
 /**
- * フォームで選べる移動手段は道路と電車のみ。「car」は道路経路として車・バス・タクシーなど道路を走る乗り物すべてに使う。
- * 時刻表が必要な「bus」（路線バス）はフォームに出さない（エンジン・API では引き続き対応）。徒歩・自転車は対象外。
+ * フォームで選べる移動手段は道路・電車・徒歩。「car」は道路経路として車・バス・タクシーなど道路を走る乗り物すべてに使う。
+ * 時刻表が必要な「bus」（路線バス）はフォームに出さない（エンジン・API では引き続き対応）。自転車は対象外。
+ * 徒歩は「日陰の多い道」を探すための検索。
  */
-const FORM_MODES: readonly TransportMode[] = ["car", "train"];
+const FORM_MODES: readonly TransportMode[] = ["car", "train", "walk"];
 const TRANSIT_MODES: readonly TransportMode[] = ["train", "bus"];
 /** 移動手段ごとに順位へ反映できる希望条件（道路は屋外・徒歩がないため所要時間のみで並べる） */
 const MODE_PREFERENCES: Partial<Record<TransportMode, readonly Preference[]>> = {
   train: ["minimise_time", "minimise_sun", "minimise_outdoor", "reduce_walking", "fewer_transfers"],
+  // 徒歩は何も選ばなければ「日差しを避ける」＋所要時間で並べる（src/lib/journey/search.ts の rankingPreferences）
+  walk: ["minimise_sun", "prefer_shade", "minimise_time"],
 };
 
 /** 定番ルートの座標。地名は表示言語の文言（m.home.presets、同じ順）から付ける */
@@ -43,6 +46,8 @@ interface Props {
   showMap?: boolean;
   /** 電車・バスの時刻表データが設定されているか（未設定なら「準備中」として選べなくする） */
   transitAvailable?: boolean;
+  /** 徒歩の経路サーバーが設定されているか（未設定なら「準備中」として選べなくする） */
+  walkAvailable?: boolean;
 }
 
 /** 「今すぐ」で検索したときの時刻（＝検索した時点）ではなく、ユーザーが選んだ日時か */
@@ -58,7 +63,7 @@ const inputCls =
  * 検索フォーム。スマホで片手でも使えるよう、必須は「出発地・目的地」の2つだけにし、
  * 出発時刻は「今すぐ」を既定、こだわり条件は折りたたみ、送信ボタンは画面下に固定する。
  */
-export function JourneyForm({ initial, showMap = true, transitAvailable = false }: Props) {
+export function JourneyForm({ initial, showMap = true, transitAvailable = false, walkAvailable = false }: Props) {
   const router = useRouter();
   const { m, formatDuration } = useI18n();
   const recent = useRecentTrips();
@@ -78,7 +83,8 @@ export function JourneyForm({ initial, showMap = true, transitAvailable = false 
   const [leaveNow, setLeaveNow] = useState(() => !initial?.departure || !isPickedTime(initial.departure));
   const [date, setDate] = useState(initialDeparture.slice(0, 10));
   const [time, setTime] = useState(initialDeparture.slice(11, 16));
-  const selectable = (md: TransportMode) => FORM_MODES.includes(md) && (transitAvailable || !TRANSIT_MODES.includes(md));
+  const selectable = (md: TransportMode) =>
+    FORM_MODES.includes(md) && (transitAvailable || !TRANSIT_MODES.includes(md)) && (walkAvailable || md !== "walk");
   const [mode, setMode] = useState<TransportMode>(initial?.mode && selectable(initial.mode) ? initial.mode : "car");
   const [prefs, setPrefs] = useState<Preference[]>(initial?.preferences ?? []);
   const [errors, setErrors] = useState<{ origin?: string; destination?: string; date?: string }>({});
@@ -173,7 +179,7 @@ export function JourneyForm({ initial, showMap = true, transitAvailable = false 
           {/* ① 移動手段（タブ） */}
           <fieldset className="border-b border-line">
             <legend className="sr-only">{m.form.mode}</legend>
-            <div className="grid grid-cols-2">
+            <div className="grid grid-cols-3">
               {FORM_MODES.map((md) => {
                 const active = mode === md;
                 const enabled = selectable(md);
@@ -201,12 +207,16 @@ export function JourneyForm({ initial, showMap = true, transitAvailable = false 
           </fieldset>
 
           <div className="space-y-4 p-4">
-            {(mode === "car" || !transitAvailable) && (
-              <p className="-mt-1 text-[11px] leading-relaxed text-muted">
-                {mode === "car" ? m.quick.roadHintLong : null}
-                {mode === "car" && !transitAvailable ? " / " : null}
-                {!transitAvailable ? m.form.transitComingSoon : null}
-              </p>
+            {mode === "walk" ? (
+              <p className="-mt-1 text-[11px] leading-relaxed text-muted">{m.quick.walkHintLong}</p>
+            ) : (
+              (mode === "car" || !transitAvailable) && (
+                <p className="-mt-1 text-[11px] leading-relaxed text-muted">
+                  {mode === "car" ? m.quick.roadHintLong : null}
+                  {mode === "car" && !transitAvailable ? " / " : null}
+                  {!transitAvailable ? m.form.transitComingSoon : null}
+                </p>
+              )
             )}
 
             {/* ② どこから・どこへ（右側に入れ替えボタン） */}
@@ -343,7 +353,7 @@ export function JourneyForm({ initial, showMap = true, transitAvailable = false 
                   <line x1="21" y1="21" x2="16.65" y2="16.65" />
                 </svg>
               )}
-              <span>{submitting ? m.common.loading : m.form.submit}</span>
+              <span>{submitting ? m.common.loading : mode === "walk" ? m.form.submitWalk : m.form.submit}</span>
             </button>
           </div>
         </form>

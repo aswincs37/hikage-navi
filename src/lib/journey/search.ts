@@ -1,6 +1,7 @@
 import type {
   EvaluatedRoute,
   JourneySearchResult,
+  Preference,
   ProviderNotice,
   RouteAlternative,
   TransportMode,
@@ -34,7 +35,7 @@ export async function fetchRoutes(req: JourneyRequest, providers: SearchProvider
       return { status: "provider_error", routes: [], notice: routingError(providers.transit.id, "transit", e) };
     }
   }
-  const p = providers.street.car;
+  const p = mode === "walk" ? providers.street.walk : providers.street.car;
   if (!p) {
     return {
       status: "unsupported",
@@ -79,10 +80,20 @@ export async function searchJourney(req: JourneyRequest, providers: SearchProvid
   if (fetched.routes.length === 0) return { ...base, status: "no_routes", routes: [], ranking: null, notices };
 
   const evaluated = await evaluateRoutes(fetched.routes, buildShadeContext(fetched.routes, providers, notices), providers, notices, now);
-  const ranking = rankRoutes(evaluated, req.preferences);
+  const ranking = rankRoutes(evaluated, rankingPreferences(req));
   const order = new Map(ranking.ranked.map((r) => [r.routeId, r.rank]));
   evaluated.sort((a, b) => (order.get(a.route.id) ?? 99) - (order.get(b.route.id) ?? 99));
   return { ...base, status: "ok", routes: evaluated, ranking, notices: dedupe(notices) };
+}
+
+/**
+ * 順位付けに使う希望条件。徒歩で何も選んでいなければ「日差しを避ける」＋「バランス」（所要時間も考える）を使う。
+ * 徒歩の検索は日陰の多い道を選ぶためのもので、最短の道だけを勧めても意味がないため。
+ * 日陰が不明な時間は日差しの可能性ありとして数えるので、データが無い道が有利になることはない。
+ */
+export function rankingPreferences(req: Pick<JourneyRequest, "mode" | "preferences">): Preference[] {
+  if (req.preferences.length > 0) return req.preferences;
+  return req.mode === "walk" ? ["minimise_sun", "balanced"] : [];
 }
 
 function dedupe(notices: ProviderNotice[]): ProviderNotice[] {
@@ -107,7 +118,7 @@ export interface DepartureOption {
 
 export interface DepartureComparison {
   options: DepartureOption[];
-  /** 徒歩・自転車・自動車では経路を1回だけ取得し、時刻をずらして再計算する */
+  /** 徒歩・自動車では経路を1回だけ取得し、時刻をずらして再計算する */
   durationsAreTimeIndependent: boolean;
   notices: ProviderNotice[];
 }
@@ -163,7 +174,7 @@ export async function compareDepartures(
       continue;
     }
     const evaluated = await evaluateRoutes(routes, shade, providers, notices, now);
-    const ranking = rankRoutes(evaluated, req.preferences);
+    const ranking = rankRoutes(evaluated, rankingPreferences(req));
     const bestId = ranking.ranked[0]?.routeId;
     options.push({
       requestedTime: t,

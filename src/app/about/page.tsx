@@ -31,7 +31,8 @@ function AboutJa({ promise }: { promise: string }) {
       </ul>
       <h2>現在の対応状況</h2>
       <ul>
-        <li>道路（車・バス）と電車: 座席の左右どちらに日が当たるかの推定、天気・紫外線・暑さ指数、出発時刻の比較に対応しています（徒歩・自転車は対象外です）。</li>
+        <li>道路（車・バス）と電車: 座席の左右どちらに日が当たるかの推定、天気・紫外線・暑さ指数、出発時刻の比較に対応しています。</li>
+        <li>徒歩: 候補の道ごとに日差しと建物の日陰の時間を比べ、日陰の多い道をすすめます（自転車は対象外です）。</li>
         <li>電車・バス: 時刻表データ（OpenTripPlanner）が設定されている場合のみ対応します。</li>
         <li>休憩場所の案内、樹木の影の推定は未対応です。</li>
       </ul>
@@ -57,7 +58,8 @@ function AboutEn({ promise }: { promise: string }) {
       </ul>
       <h2>What&apos;s supported now</h2>
       <ul>
-        <li>Road (car, bus) and train: which side of the vehicle gets the sun, weather, UV and heat index, and departure time comparison (walking and cycling are not covered).</li>
+        <li>Road (car, bus) and train: which side of the vehicle gets the sun, weather, UV and heat index, and departure time comparison.</li>
+        <li>Walking: compares sun and building shade along each candidate way and recommends the shadiest (cycling is not covered).</li>
         <li>Trains and buses: only when timetable data (OpenTripPlanner) is configured.</li>
         <li>Rest stop suggestions and tree shade estimates are not yet supported.</li>
       </ul>

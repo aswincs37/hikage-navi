@@ -22,7 +22,7 @@ export interface Providers {
   geocoder: GeocodingProvider | null;
   /** 入力中の候補表示用。Nominatim 公開版は入力補完での利用が禁止のため、Photon と国土地理院 */
   suggester: GeocodingProvider | null;
-  street: { car: StreetRoutingProvider | null };
+  street: { car: StreetRoutingProvider | null; walk: StreetRoutingProvider | null };
   transit: TransitRoutingProvider | null;
   weather: WeatherProvider | null;
   wbgt: WbgtProvider | null;
@@ -47,6 +47,7 @@ export function buildProviders(config: AppConfig = getConfig()): Providers {
 
   const street = {
     car: config.routing.car ? new OsrmRoutingProvider("car", config.routing.car, http) : null,
+    walk: config.routing.foot ? new OsrmRoutingProvider("walk", config.routing.foot, http, "foot") : null,
   };
   if (Object.values(config.routing).some((e) => e?.publicDemo)) {
     notices.push({ provider: "osrm", capability: "routing", status: "demo_endpoint", messageCode: "routing_demo" });

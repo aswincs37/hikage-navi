@@ -37,7 +37,8 @@ export async function GET(req: NextRequest) {
   });
   if (!v.ok) return apiError(400, "invalid_request", v.issues);
   const r = v.value;
-  const road = r.mode === "car";
+  // 道路（車・徒歩）の形は時刻で変わらない
+  const road = r.mode === "car" || r.mode === "walk";
   const key = [r.mode, r.origin.lat.toFixed(5), r.origin.lon.toFixed(5), r.destination.lat.toFixed(5), r.destination.lon.toFixed(5), road ? "" : q.get("t")].join("|");
   try {
     let preview = cache.get(key);

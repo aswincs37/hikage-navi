@@ -49,7 +49,7 @@ function remember(key: string, value: JourneyPreview | null) {
   }
 }
 
-const usesTimetable = (mode: TransportMode) => mode !== "car";
+const usesTimetable = (mode: TransportMode) => mode === "train" || mode === "bus";
 
 export function previewQuery(o: Place, d: Place, mode: TransportMode, departure: string): string {
   const q = new URLSearchParams({

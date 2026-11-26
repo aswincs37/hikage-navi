@@ -26,6 +26,8 @@ export const MAX_DISTANCE_KM: Record<TransportMode, number> = {
   car: 1200,
   train: 1200,
   bus: 1200,
+  // 徒歩は日陰を選ぶための検索。これより遠い場合は電車・車を案内する
+  walk: 20,
 };
 
 /** 出発日時として受け付ける範囲 */
