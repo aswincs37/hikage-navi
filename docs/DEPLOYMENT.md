@@ -57,7 +57,7 @@ When a limit is reached the request is not sent; that feature shows as temporari
 - **OSRM:** download the Japan extract from Geofabrik, run `osrm-extract`/`osrm-partition`/`osrm-customize` with `car.lua`, and run one `osrm-routed` instance. Set `OSRM_CAR_URL`.
 - **Train network (default):** run `npm run rail:build` (fetches Japan railway tiles from Overpass, roughly 1–2 hours on the public server; resumable via `.cache/rail-tiles/`) and deploy `data/rail/japan-rail.json.gz` with the app. `next.config.ts` includes it in the build output. Rebuild occasionally to pick up OSM changes.
 - **OpenTripPlanner 2:** build a graph from the Japan OSM extract plus the GTFS feeds you are licensed to use, then set `TRANSIT_PROVIDER=otp` and `OTP_GRAPHQL_URL=http://host:8080/otp/gtfs/v1`.
-- **Overpass:** run your own instance with the Japan extract, or replace the shade provider with pre-processed building data.
+- **Buildings (shade):** build `buildings.pmtiles` with `scripts/buildings/` (see its README: DuckDB + Planetiler, about 1–2 hours for Japan), upload it to object storage that supports HTTP range requests (for example Cloudflare R2), and set `BUILDINGS_PMTILES_URL` to its HTTPS URL. Overpass is then not used for shade. Rebuild occasionally to pick up OSM and PLATEAU updates.
 
 ## Production-readiness checklist
 - [ ] `SITE_URL`, operator, contact and court set; legal review done; `LEGAL_REVIEWED=true`

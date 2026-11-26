@@ -1,0 +1,61 @@
+# 日本全国の建物タイル（buildings.pmtiles）を作る Planetiler のスキーマ。
+# 日陰の判定に使う建物の輪郭と高さだけを、ズーム14 の1段だけに入れる。
+#
+# - plateau レイヤー: PLATEAU の計測高さ（plateau-extract.sql で作った GeoPackage）
+# - osm レイヤー: OpenStreetMap の建物。高さの解釈（height / building:levels / 平屋以上の仮定）は
+#   アプリ側（src/lib/shade/engine.ts の buildingHeightFromTags）で行うため、元のタグをそのまま入れる
+# アプリは同じ場所に PLATEAU の建物があれば OSM の建物より優先する。
+#
+# 使い方は scripts/buildings/README.md を参照。
+schema_name: hikage-buildings
+schema_description: Building footprints and heights for shade estimation in Japan
+attribution: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> / 出典：国土交通省 Project PLATEAU（Flateau, Pacific Spatial Solutions, CC BY 4.0）
+args:
+  area:
+    description: Geofabrik area name
+    default: japan
+  osm_path:
+    description: OSM .osm.pbf file
+    default: '${ args.area + ".osm.pbf" }'
+  plateau_path:
+    description: GeoPackage written by plateau-extract.sql
+    default: plateau-buildings.gpkg
+  minzoom: 14
+  maxzoom: 14
+sources:
+  osm:
+    type: osm
+    url: '${ "geofabrik:" + args.area }'
+    local_path: '${ args.osm_path }'
+  plateau:
+    type: geopackage
+    local_path: '${ args.plateau_path }'
+layers:
+  - id: plateau
+    features:
+      - source: plateau
+        geometry: polygon
+        min_zoom: 14
+        min_size: 0
+        attributes:
+          - key: h
+            tag_value: h
+            type: double
+  - id: osm
+    features:
+      - source: osm
+        geometry: polygon
+        min_zoom: 14
+        min_size: 0
+        include_when:
+          building: __any__
+          building:part: __any__
+        exclude_when:
+          building: "no"
+        attributes:
+          - key: building
+          - key: building:part
+          - key: height
+          - key: building:levels
+          - key: min_height
+          - key: building:min_level

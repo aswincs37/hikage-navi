@@ -7,6 +7,7 @@ import { OpenMeteoProvider } from "./openMeteo";
 import { OsrmRoutingProvider, OsrmWalkPathProvider } from "./osrm";
 import { OsmRailTransitProvider } from "./rail/osmRail";
 import { OtpTransitProvider } from "./otp";
+import { BuildingTilesShadeDataProvider } from "./buildingTiles";
 import { OverpassShadeDataProvider } from "./overpass";
 import type {
   GeocodingProvider,
@@ -70,8 +71,13 @@ export function buildProviders(config: AppConfig = getConfig()): Providers {
   const wbgt = config.wbgt
     ? new MoeWbgtProvider(config.wbgt.forecast, config.wbgt.stations, config.wbgt.maxStationDistanceKm, http)
     : null;
-  const shade = config.shade ? new OverpassShadeDataProvider(config.shade.endpoint, { ...http, timeoutMs: config.shade.timeoutMs }) : null;
-  if (config.shade?.endpoint.publicDemo) {
+  const shade =
+    config.shade?.kind === "tiles"
+      ? new BuildingTilesShadeDataProvider(config.shade.location)
+      : config.shade?.kind === "overpass"
+        ? new OverpassShadeDataProvider(config.shade.endpoint, { ...http, timeoutMs: config.shade.timeoutMs })
+        : null;
+  if (config.shade?.endpoint?.publicDemo) {
     notices.push({ provider: "osm-overpass", capability: "shade", status: "demo_endpoint", messageCode: "shade_demo" });
   }
 

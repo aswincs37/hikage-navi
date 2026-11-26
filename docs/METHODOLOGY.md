@@ -20,7 +20,7 @@ The Japanese user-facing version is at `/how-it-works`.
 Relative sun side: angle from the travel bearing to the sun azimuth. Front is (−45°, 45°], right is (45°, 135°], left is [−135°, −45°), and the rest is back. "Overhead" means elevation ≥ 75°.
 
 ## Shade model (`src/lib/shade/engine.ts`)
-- Buildings come from the OSM `building` / `building:part` features within a 200 m corridor of the outdoor route (Overpass).
+- Buildings within a 200 m corridor of the outdoor route come from the Japan-wide building tiles (`BUILDINGS_PMTILES_URL`, built by `scripts/buildings/`), or otherwise from Overpass. The tiles hold PLATEAU footprints with **measured heights** (`bldg:measuredHeight`, heightSource `measured`, treated like an exact height) and OSM `building` / `building:part` features; an OSM building whose centre lies inside a PLATEAU footprint is dropped. On a 7-minute walk in Nakamura-ku, Nagoya (late November, 14:00) this turned 6.9 unknown minutes into 5.3 shaded, 1.1 sunny and 0.6 unknown.
 - Height comes from the `height` tag (metres only). Otherwise it's `building:levels × 3 m`, flagged `levels_estimate` and lowering confidence. Otherwise the height is **unknown**, but an ordinary building still gets a **lower bound of 2.5 m** (one storey, slightly below a typical eave). The lower bound is not used for `building=*` values that can be lower, wall-less, translucent or not standing (roof, carport, shed, hut, kiosk, container, greenhouse, garage(s), ruins, construction, …), for `building:part`-only features, or when `min_height` / `building:min_level` is set.
 - From each segment midpoint, a horizontal ray is cast toward the sun's azimuth, up to 200 m. A building at distance *d* with height *H* shades the point if *H* > *d*·tan(elevation). The ground is assumed flat.
 - Classification:
@@ -54,7 +54,7 @@ Only road (car, bus) and train journeys can be searched. Walking and cycling are
 `balanced` = duration 1, outdoor 0.5, sun 0.5. Each selected preference adds weight 2 to its metric. Metrics are min-max normalised among candidates (0 = best). A route missing a metric gets 1 (worst) and lists it in `metricsMissing`. Metrics missing for every route are dropped, and the preference is reported as not applied. The score is 100 × (1 − weighted cost), and is relative only. Heat warnings never feed into or come out of the score.
 
 ## Next steps that would materially improve accuracy
-1. **Building heights:** use the MLIT Project PLATEAU 3D city models (LOD1 heights, many cities) as a ShadeDataProvider. Pre-load them into PostGIS or tiled files and check the licence terms per dataset.
+1. **Building heights:** PLATEAU heights are in (via Flateau, FY2023, ~200 cities). Add the remaining ~100 open PLATEAU cities from the official CityGML (PLATEAU GIS Converter → GeoPackage) as a second source in `scripts/buildings/schema.yml`.
 2. **Trees:** OSM `natural=tree`/`tree_row`/`wood` with assumed crown sizes, or a canopy-height dataset. Track them as a separate shade reason.
 3. **Terrain:** a GSI DEM for hill shading at low sun.
 4. **Tunnels:** OSM `tunnel=yes` / `covered=yes` on railways and roads, to mark covered vehicle segments.

@@ -19,7 +19,8 @@ export interface Building {
   id: string;
   ring: LonLat[];
   heightM: number | null;
-  heightSource: "height_tag" | "levels_estimate" | "none";
+  /** measured: PLATEAU の計測高さ / height_tag: OSM の height タグ / levels_estimate: OSM の階数 × 3m / none: 不明 */
+  heightSource: "measured" | "height_tag" | "levels_estimate" | "none";
   /**
    * 高さが不明（heightM が null）でも確実に言える最低限の高さ（m）。
    * 壁のある普通の建物なら平屋でもこれ以上あるため、これで遮れるなら日陰と言える。
@@ -112,7 +113,7 @@ export class ShadeModel {
       const ring = p.xy.map(([x, y]) => [x - px, y - py] as [number, number]);
       if (pointInPolygonXY([0, 0], ring)) {
         // 経路が建物の輪郭内を通る（駅舎・アーケード・屋根付き通路など）。高さに関係なく覆われていると推定
-        return { state: "shaded", reason: "inside_building", usedEstimatedHeight: p.b.heightSource !== "height_tag" };
+        return { state: "shaded", reason: "inside_building", usedEstimatedHeight: p.b.heightSource !== "height_tag" && p.b.heightSource !== "measured" };
       }
       const d = rayPolygonDistance(dir, ring, R);
       if (d === null) continue;

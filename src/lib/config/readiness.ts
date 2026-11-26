@@ -32,7 +32,7 @@ export function readinessIssues(
   if (!c.transit) add("warn", "no_transit", "Train routes are off (rail network file missing or TRANSIT_PROVIDER=none).");
   if (!c.weather) add("warn", "no_weather", "Weather is off. Set OPEN_METEO_API_KEY (commercial plan) or ALLOW_PUBLIC_DEMO_ENDPOINTS=true.");
   if (!c.wbgt) add("warn", "no_wbgt", "Official heat index (WBGT) is off. Set MOE_WBGT_FORECAST_URL and JMA_AMEDAS_TABLE_URL, or ALLOW_PUBLIC_DEMO_ENDPOINTS=true.");
-  if (!c.shade) add("warn", "no_shade", "Building shade is off. Set OVERPASS_URL, or ALLOW_PUBLIC_DEMO_ENDPOINTS=true.");
+  if (!c.shade) add("warn", "no_shade", "Building shade is off. Set BUILDINGS_PMTILES_URL (recommended; see scripts/buildings/README.md), OVERPASS_URL, or ALLOW_PUBLIC_DEMO_ENDPOINTS=true.");
   if (allowPublicDemoEndpoints()) {
     add("warn", "public_demo_endpoints", "Free public servers (OSRM, Overpass, Nominatim, Open-Meteo free tier) are in use. Fine for a small pilot; not for commercial or heavy use.");
   }

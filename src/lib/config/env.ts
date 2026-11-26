@@ -105,12 +105,21 @@ export function getConfig() {
             return forecast && stations ? { forecast, stations, maxStationDistanceKm: num("WBGT_MAX_STATION_KM", 25) } : null;
           })(),
 
+    /**
+     * 建物の日陰。
+     * - BUILDINGS_PMTILES_URL があれば、全国の建物タイル（scripts/buildings/ で作成。ローカルのパスか HTTPS の URL）
+     * - 無ければ Overpass API に経路ごとに問い合わせる
+     * - SHADE_PROVIDER=none: 使わない
+     */
     shade:
       env("SHADE_PROVIDER") === "none"
         ? null
         : (() => {
+            const maxRouteKm = num("SHADE_MAX_ROUTE_KM", 5);
+            const tiles = env("BUILDINGS_PMTILES_URL");
+            if (tiles) return { kind: "tiles" as const, location: tiles, endpoint: null, maxRouteKm };
             const e = endpoint(env("OVERPASS_URL"), PUBLIC_DEFAULTS.overpass);
-            return e ? { endpoint: e, maxRouteKm: num("SHADE_MAX_ROUTE_KM", 5), timeoutMs: num("SHADE_TIMEOUT_MS", 35_000) } : null;
+            return e ? { kind: "overpass" as const, endpoint: e, maxRouteKm, timeoutMs: num("SHADE_TIMEOUT_MS", 35_000) } : null;
           })(),
   };
 }
