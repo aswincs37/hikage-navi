@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { normaliseOsrm, OsrmRoutingProvider } from "@/lib/providers/osrm";
+import { normaliseOsrm, normaliseOsrmWalk, OsrmRoutingProvider, OsrmWalkPathProvider } from "@/lib/providers/osrm";
 import { normaliseOtp, type OtpPlanResponse } from "@/lib/providers/otp";
 import { extractSample, type OpenMeteoLocation } from "@/lib/providers/openMeteo";
 import { lookupWbgt, parseAmedasTable, parseWbgtForecastCsv, wbgtLevel } from "@/lib/providers/moeWbgt";
@@ -52,6 +52,50 @@ describe("OSRM", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response('{"code":"NoRoute"}', { status: 400 })));
     const p = new OsrmRoutingProvider("car", { url: "https://example.test", publicDemo: false }, { timeoutMs: 1000, userAgent: "test" });
     await expect(p.route({ lat: 35, lon: 139 }, { lat: 35.1, lon: 139.1 }, new Date())).resolves.toEqual([]);
+  });
+});
+
+describe("OSRM 徒歩（電車の徒歩区間）", () => {
+  const road = {
+    code: "Ok",
+    routes: [
+      {
+        distance: 200,
+        duration: 150,
+        geometry: { type: "LineString" as const, coordinates: [[139.7, 35.68], [139.701, 35.68], [139.701, 35.681]] as [number, number][] },
+        legs: [{ annotation: { duration: [70, 80] } }],
+      },
+    ],
+  };
+
+  it("道路に沿った形状と通過時刻を返し、道路から離れた元の地点とは直線でつなぐ", () => {
+    // 出発地は道路の始点から約 18m 西、目的地は道路の終点そのもの
+    const w = normaliseOsrmWalk(road, [139.6998, 35.68], [139.701, 35.681])!;
+    expect(w.geometry).toEqual([[139.6998, 35.68], [139.7, 35.68], [139.701, 35.68], [139.701, 35.681]]);
+    expect(w.vertexOffsetsSec).toHaveLength(w.geometry.length);
+    expect(w.vertexOffsetsSec[0]).toBe(0);
+    const head = w.vertexOffsetsSec[1]!;
+    expect(head).toBeGreaterThan(10);
+    expect(w.vertexOffsetsSec[3]).toBeCloseTo(head + 150, 0);
+    expect(w.durationSec).toBe(Math.round(head + 150));
+    expect(w.distanceM).toBeGreaterThan(215);
+  });
+
+  it("経路なし・異常な応答は null（呼び出し側が直線のまま使う）", () => {
+    expect(normaliseOsrmWalk({ code: "NoRoute" }, [139.7, 35.68], [139.71, 35.69])).toBeNull();
+    expect(normaliseOsrmWalk({ code: "Ok", routes: [] }, [139.7, 35.68], [139.71, 35.69])).toBeNull();
+  });
+
+  it("通信に失敗しても例外にせず null、成功した結果は使い回す", async () => {
+    const failing = vi.fn(async () => new Response("oops", { status: 503 }));
+    vi.stubGlobal("fetch", failing);
+    const p = new OsrmWalkPathProvider({ url: "https://foot.example.test", publicDemo: false }, { timeoutMs: 1000, userAgent: "test" });
+    await expect(p.walk([139.7, 35.68], [139.701, 35.681])).resolves.toBeNull();
+    const ok = vi.fn(async () => new Response(JSON.stringify(road)));
+    vi.stubGlobal("fetch", ok);
+    expect(await p.walk([139.7, 35.68], [139.701, 35.681])).not.toBeNull();
+    expect(await p.walk([139.7, 35.68], [139.701, 35.681])).not.toBeNull();
+    expect(ok).toHaveBeenCalledTimes(1);
   });
 });
 

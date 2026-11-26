@@ -43,6 +43,7 @@ export const PUBLIC_DEFAULTS = {
   nominatim: "https://nominatim.openstreetmap.org/search",
   photon: "https://photon.komoot.io/api/",
   osrmCar: "https://routing.openstreetmap.de/routed-car",
+  osrmFoot: "https://routing.openstreetmap.de/routed-foot",
   openMeteo: "https://api.open-meteo.com/v1/forecast",
   overpass: "https://overpass-api.de/api/interpreter",
   moeWbgtForecast: "https://www.wbgt.env.go.jp/prev15WG/dl/yohou_all.csv",
@@ -68,6 +69,8 @@ export function getConfig() {
 
     routing: {
       car: endpoint(env("OSRM_CAR_URL"), PUBLIC_DEFAULTS.osrmCar),
+      /** 電車の経路の徒歩区間（駅まで・駅から）を道路に沿って引く。"none" で直線のまま */
+      foot: env("OSRM_FOOT_URL") === "none" ? null : endpoint(env("OSRM_FOOT_URL"), PUBLIC_DEFAULTS.osrmFoot),
     },
 
     /**

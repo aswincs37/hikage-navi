@@ -52,11 +52,11 @@ const rows: ({ href: string } & Record<Locale, Row>)[] = [
   },
   {
     href: "https://routing.openstreetmap.de/about.html",
-    ja: { name: "OSRM（FOSSGIS 公開サーバー）", org: "FOSSGIS e.V. / OpenStreetMap", use: "道路（車・バス）の経路", kind: "経路データ", note: "開発・試験用。本番では自前の OSRM を推奨。" },
+    ja: { name: "OSRM（FOSSGIS 公開サーバー）", org: "FOSSGIS e.V. / OpenStreetMap", use: "道路（車・バス）の経路と、電車の前後の徒歩の道のり", kind: "経路データ", note: "開発・試験用。本番では自前の OSRM を推奨。" },
     en: {
       name: "OSRM (FOSSGIS public server)",
       org: "FOSSGIS e.V. / OpenStreetMap",
-      use: "Road routes (car, bus)",
+      use: "Road routes (car, bus) and the walks to and from stations",
       kind: "Route data",
       note: "For development and testing. A self-hosted OSRM is recommended in production.",
     },

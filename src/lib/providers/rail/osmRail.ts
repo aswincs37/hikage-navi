@@ -1,5 +1,6 @@
 import type { LegMode, LonLat, Place, RouteAlternative, RouteLeg } from "@/lib/domain/types";
 import { addSeconds, toTokyoIso } from "@/lib/time/tokyo";
+import type { WalkPathProvider } from "../osrm";
 import type { TransitRoutingProvider } from "../types";
 import { CLASS_SPEED_MPS, loadRailNetwork, metres, STOP_SEC, type RailNetwork } from "./network";
 
@@ -28,7 +29,14 @@ const MAX_SPEED = Math.max(...CLASS_SPEED_MPS);
 export class OsmRailTransitProvider implements TransitRoutingProvider {
   readonly id = "osm-rail";
   readonly modes = ["train"] as const;
-  constructor(private readonly networkOrFile: string | RailNetwork) {}
+  /**
+   * walker があれば、駅までの徒歩区間を道路に沿った経路に置き換える。
+   * 無い・失敗した区間は直線のまま（距離 × 1.25 の推定）。
+   */
+  constructor(
+    private readonly networkOrFile: string | RailNetwork,
+    private readonly walker: WalkPathProvider | null = null,
+  ) {}
 
   private network(): RailNetwork {
     return typeof this.networkOrFile === "string" ? loadRailNetwork(this.networkOrFile) : this.networkOrFile;
@@ -36,8 +44,52 @@ export class OsmRailTransitProvider implements TransitRoutingProvider {
 
   async plan(origin: Place, destination: Place, departure: Date): Promise<RouteAlternative[]> {
     const r = planRail(this.network(), origin, destination, departure);
-    return r ? [r] : [];
+    if (!r) return [];
+    return [this.walker ? await snapWalkLegs(r, this.walker) : r];
   }
+}
+
+/**
+ * 直線で引いた徒歩区間を、道路に沿った徒歩経路に置き換える（区間ごとに並行して取得）。
+ * 徒歩の所要時間が変わった分だけ、それ以降の区間の時刻をずらす（乗り換え・待ち時間はそのまま）。
+ * 取得できなかった区間は直線のまま残す。
+ */
+export async function snapWalkLegs(route: RouteAlternative, walker: WalkPathProvider): Promise<RouteAlternative> {
+  const paths = await Promise.all(
+    route.legs.map((l) =>
+      l.mode === "walk" && l.geometry.length >= 2
+        ? walker.walk(l.geometry[0]!, l.geometry[l.geometry.length - 1]!).catch(() => null)
+        : Promise.resolve(null),
+    ),
+  );
+  if (paths.every((p) => p === null)) return route;
+
+  const shiftIso = (iso: string, sec: number) => (sec === 0 ? iso : toTokyoIso(addSeconds(new Date(iso), sec)));
+  let shift = 0;
+  const legs = route.legs.map((l, i): RouteLeg => {
+    const p = paths[i];
+    const startTime = shiftIso(l.startTime, shift);
+    if (!p) return { ...l, startTime, endTime: shiftIso(l.endTime, shift) };
+    shift += p.durationSec - l.durationSec;
+    return {
+      ...l,
+      startTime,
+      endTime: toTokyoIso(addSeconds(new Date(startTime), p.durationSec)),
+      durationSec: p.durationSec,
+      distanceM: p.distanceM,
+      geometry: p.geometry,
+      vertexOffsetsSec: p.vertexOffsetsSec,
+    };
+  });
+  const durationSec = Math.max(0, route.durationSec + shift);
+  return {
+    ...route,
+    legs,
+    endTime: toTokyoIso(addSeconds(new Date(route.startTime), durationSec)),
+    durationSec,
+    distanceM: legs.reduce((s, l) => s + l.distanceM, 0),
+    walkingSec: legs.filter((l) => l.mode === "walk").reduce((s, l) => s + l.durationSec, 0),
+  };
 }
 
 function nearStations(net: RailNetwork, p: LonLat) {
