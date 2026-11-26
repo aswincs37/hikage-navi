@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
   const st = (e: { publicDemo: boolean } | null | undefined) => (e ? (e.publicDemo ? "demo_endpoint" : "configured") : "not_configured");
   return apiOk({
     geocoding: { gsi: st(c.geocoding.gsi), nominatim: st(c.geocoding.nominatim) },
-    routing: { car: st(c.routing.car) },
+    routing: { car: st(c.routing.car), foot: st(c.routing.foot) },
     transit: c.transit ? "configured" : "not_configured",
     weather: st(c.weather?.endpoint),
     uv: st(c.weather?.endpoint),

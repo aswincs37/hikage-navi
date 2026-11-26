@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { operatorKey, railNetworkFromRaw, type RawNetwork } from "@/lib/providers/rail/network";
-import { OsmRailTransitProvider, planRail } from "@/lib/providers/rail/osmRail";
+import { OsmRailTransitProvider, planRail, snapWalkLegs } from "@/lib/providers/rail/osmRail";
+import type { WalkPathProvider } from "@/lib/providers/osrm";
 import { searchJourney } from "@/lib/journey/search";
 import type { Providers } from "@/lib/providers/registry";
 import { evaluateSegments, vehicleSideExposure } from "@/lib/solar/exposure";
@@ -87,6 +88,42 @@ describe("OpenStreetMap の線路による電車の経路（推定）", () => {
 
   it("近くに駅が無ければ経路なし", () => {
     expect(planRail(net, { lat: 36.5, lon: 139.7 }, { lat: 35.661, lon: 139.72 }, DEP)).toBeNull();
+  });
+
+  it("徒歩区間を道路に沿った経路に置き換え、以降の時刻を所要時間の差だけずらす", async () => {
+    const r = planRail(net, { lat: 35.68, lon: 139.6975, label: "出発地" }, { lat: 35.6625, lon: 139.7225, label: "目的地" }, DEP)!;
+    const walks = r.legs.filter((l) => l.mode === "walk");
+    expect(walks).toHaveLength(2);
+    expect(walks.every((l) => l.geometry.length === 2)).toBe(true); // 直線
+
+    // 1本目は直線の推定より 120 秒長く、2本目は経路が取れない（直線のまま）
+    const extra = 120;
+    const walker: WalkPathProvider = {
+      id: "fake",
+      walk: async (a, b) => {
+        if (a[0] !== r.legs[0]!.geometry[0]![0]) return null;
+        const mid: [number, number] = [a[0], b[1]];
+        const dur = r.legs[0]!.durationSec + extra;
+        return { geometry: [a, mid, b], vertexOffsetsSec: [0, dur / 2, dur], durationSec: dur, distanceM: 999 };
+      },
+    };
+    const s = await snapWalkLegs(r, walker);
+    expect(s.legs[0]!.geometry).toHaveLength(3);
+    expect(s.legs[0]!.distanceM).toBe(999);
+    expect(s.legs[s.legs.length - 1]!.geometry).toHaveLength(2);
+    const ms = (iso: string) => new Date(iso).getTime();
+    for (let i = 1; i < r.legs.length; i++) {
+      expect(ms(s.legs[i]!.startTime) - ms(r.legs[i]!.startTime)).toBe(extra * 1000);
+      expect(ms(s.legs[i]!.endTime) - ms(r.legs[i]!.endTime)).toBe(extra * 1000);
+    }
+    expect(s.durationSec).toBe(r.durationSec + extra);
+    expect(ms(s.endTime) - ms(r.endTime)).toBe(extra * 1000);
+    expect(s.walkingSec).toBe(r.walkingSec + extra);
+    expect(s.waitingSec).toBe(r.waitingSec);
+    expect(s.startTime).toBe(r.startTime);
+
+    // 1本も取れなければ元の経路そのまま
+    expect(await snapWalkLegs(r, { id: "none", walk: async () => null })).toBe(r);
   });
 
   it("推定の電車はバスには使わない（バスは未対応と表示）", async () => {

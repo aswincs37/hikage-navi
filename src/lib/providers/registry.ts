@@ -4,7 +4,7 @@ import type { ProviderNotice } from "@/lib/domain/types";
 import { CompositeGeocoder, GsiGeocoder, NominatimGeocoder, PhotonGeocoder } from "./geocoding";
 import { MoeWbgtProvider } from "./moeWbgt";
 import { OpenMeteoProvider } from "./openMeteo";
-import { OsrmRoutingProvider } from "./osrm";
+import { OsrmRoutingProvider, OsrmWalkPathProvider } from "./osrm";
 import { OsmRailTransitProvider } from "./rail/osmRail";
 import { OtpTransitProvider } from "./otp";
 import { OverpassShadeDataProvider } from "./overpass";
@@ -55,7 +55,7 @@ export function buildProviders(config: AppConfig = getConfig()): Providers {
     config.transit?.provider === "otp"
       ? new OtpTransitProvider(config.transit.url, http, config.transit.apiKey)
       : config.transit?.provider === "osm-rail"
-        ? new OsmRailTransitProvider(config.transit.file)
+        ? new OsmRailTransitProvider(config.transit.file, config.routing.foot ? new OsrmWalkPathProvider(config.routing.foot, http) : null)
         : null;
   if (config.transit?.provider === "osm-rail") {
     notices.push({ provider: "osm-rail", capability: "transit", status: "partial", messageCode: "transit_estimated" });
