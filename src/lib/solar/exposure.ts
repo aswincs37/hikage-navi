@@ -9,6 +9,7 @@ import type {
   SolarPosition,
   SourceRef,
   VehicleSideExposure,
+  WalkSideExposure,
 } from "@/lib/domain/types";
 import { angleDiffDeg, mergePiecesByDuration, splitLine } from "@/lib/geo/geometry";
 import type { ShadeModel } from "@/lib/shade/engine";
@@ -73,6 +74,16 @@ export function evaluateSegments(route: RouteAlternative, opts: SegmentOptions):
       else if (opts.shadeModel) shade = opts.shadeModel.evaluate(p.mid, sun);
       else shade = { state: "unknown", reason: opts.shadeUnavailableReason ?? "shade_data_unavailable" };
 
+      // 道の左右の歩道も判定する（アーケードなど建物の中を通るときは、左右とも同じ）
+      let sideShade: SegmentEstimate["sideShade"];
+      if (leg.outdoor && opts.shadeModel && sun.aboveHorizon && shade.reason !== "sun_too_low") {
+        if (shade.reason === "inside_building") sideShade = { left: shade.state, right: shade.state };
+        else {
+          const { left, right } = opts.shadeModel.sidewalkPoints(p.mid, p.bearingDeg);
+          sideShade = { left: opts.shadeModel.evaluate(left, sun).state, right: opts.shadeModel.evaluate(right, sun).state };
+        }
+      }
+
       out.push({
         index: out.length,
         legIndex,
@@ -86,6 +97,7 @@ export function evaluateSegments(route: RouteAlternative, opts: SegmentOptions):
         sun,
         relativeSun: relativeSunSide(p.bearingDeg, sun),
         shade,
+        ...(sideShade && { sideShade }),
       });
     }
   });
@@ -179,6 +191,48 @@ export function summariseExposure(
       confidence,
     },
   };
+}
+
+/** 左右とも判定できた時間がこれ（秒）未満なら、どちら側とも言わない */
+const MIN_WALK_SIDE_KNOWN_SEC = 180;
+/** 左右の日差しの差がこれ（秒）未満、または多い側のこの割合未満なら「どちらも同じくらい」 */
+const MIN_WALK_SIDE_DIFF_SEC = 120;
+const WALK_SIDE_SIMILAR_RATIO = 0.2;
+/** すすめない側の方が日陰になる時間が、左右で差のある時間のこの割合以上なら「区間によって変わる」と添える */
+const WALK_SIDE_CHANGES_RATIO = 0.3;
+
+/**
+ * 歩くときに道の左右どちら側（進行方向に対して）を歩くと日差しが少ないか。
+ * 各区間で左右の歩道の日陰（sideShade）を比べ、日差しを受ける時間を左右それぞれ合計する。
+ */
+export function walkSideExposure(segments: SegmentEstimate[]): WalkSideExposure | undefined {
+  let left = 0;
+  let right = 0;
+  let known = 0;
+  let leftBetter = 0;
+  let rightBetter = 0;
+  for (const s of segments) {
+    const ss = s.sideShade;
+    if (!s.outdoor || !ss || ss.left === "unknown" || ss.right === "unknown" || ss.left === "night") continue;
+    known += s.durationSec;
+    const l = ss.left === "exposed";
+    const r = ss.right === "exposed";
+    if (l) left += s.durationSec;
+    if (r) right += s.durationSec;
+    if (l && !r) rightBetter += s.durationSec;
+    if (r && !l) leftBetter += s.durationSec;
+  }
+  if (known === 0) return undefined;
+  const leftSunMin = toMin(left);
+  const rightSunMin = toMin(right);
+  let shadierSide: WalkSideExposure["shadierSide"];
+  const diff = Math.abs(left - right);
+  if (known < MIN_WALK_SIDE_KNOWN_SEC) shadierSide = "unknown";
+  else if (diff < MIN_WALK_SIDE_DIFF_SEC || diff < Math.max(left, right) * WALK_SIDE_SIMILAR_RATIO || leftSunMin === rightSunMin) shadierSide = "similar";
+  else shadierSide = left < right ? "left" : "right";
+  const other = shadierSide === "left" ? rightBetter : shadierSide === "right" ? leftBetter : 0;
+  const changes = other > 0 && other >= (leftBetter + rightBetter) * WALK_SIDE_CHANGES_RATIO;
+  return { leftSunMin, rightSunMin, knownMin: toMin(known), shadierSide, ...(changes && { changes }) };
 }
 
 /**

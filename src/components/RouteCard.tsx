@@ -187,6 +187,14 @@ function KeyChips({ r }: { r: EvaluatedRoute }) {
       text: m.quick.seatChip(seat.kind === "left" ? m.quick.seatChipLeft : m.quick.seatChipRight, seat.slight === true),
       cls: "bg-shade-bg text-shade border-shade/30",
     });
+  const ws = r.walkSides?.shadierSide;
+  if (ws === "left" || ws === "right")
+    chips.push({
+      key: "walkside",
+      icon: "🚶",
+      text: m.quick.walkSideChip(ws === "left" ? m.quick.walkSideLeft : m.quick.walkSideRight),
+      cls: "bg-shade-bg text-shade border-shade/30",
+    });
   if (e.outdoorMin > 0 && e.sunUpOutdoorMin > 0) {
     if (e.potentialSunMin > 0 || e.unknownShadeMin === 0)
       chips.push({ key: "sun", icon: "☀️", text: m.quick.walkSun(e.potentialSunMin), cls: "bg-sun-bg text-sun border-sun-bright/30" });
