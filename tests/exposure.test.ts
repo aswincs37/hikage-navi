@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { LonLat } from "@/lib/domain/types";
-import { evaluateSegments, relativeSunSide, roundParts, summariseExposure, vehicleSideExposure } from "@/lib/solar/exposure";
+import type { LonLat, SegmentEstimate } from "@/lib/domain/types";
+import { evaluateSegments, relativeSunSide, roundParts, summariseExposure, vehicleSideExposure, walkSideExposure } from "@/lib/solar/exposure";
 import { clearlyShadierSide, reconcileSideWithMinutes, sideWeight, vehicleSunSide } from "@/lib/solar/side";
 import { ShadeModel } from "@/lib/shade/engine";
 import { leg, line, route, t } from "./helpers";
@@ -181,5 +181,31 @@ describe("列車の左右の日差し", () => {
     expect(segs.filter((s) => !s.outdoor).every((s) => s.shade.reason === "in_vehicle")).toBe(true);
     expect(summariseExposure(segs, { hasWeather: true }).outdoorMin).toBe(4);
     expect(vehicleSideExposure(segs, r)).toHaveLength(1);
+  });
+});
+
+describe("歩くときの道の左右", () => {
+  type St = "shaded" | "exposed" | "unknown";
+  /** 30秒の屋外区間を並べる */
+  const segs = (pairs: [St, St][]) =>
+    pairs.map(([left, right], i) => ({ index: i, legIndex: 0, outdoor: true, durationSec: 30, shade: { state: "exposed" }, sideShade: { left, right } }) as unknown as SegmentEstimate);
+  const rep = <T,>(n: number, x: T): T[] => Array.from({ length: n }, () => x);
+
+  it("日差しが少ない側をすすめる", () => {
+    const w = walkSideExposure(segs([...rep(10, ["shaded", "exposed"] as [St, St]), ...rep(10, ["shaded", "shaded"] as [St, St])]))!;
+    expect(w).toMatchObject({ leftSunMin: 0, rightSunMin: 5, knownMin: 10, shadierSide: "left" });
+    expect(w.changes).toBeUndefined();
+  });
+
+  it("差が小さければ「同じくらい」、判定できた時間が短ければ結論を出さない", () => {
+    expect(walkSideExposure(segs([...rep(3, ["shaded", "exposed"] as [St, St]), ...rep(17, ["exposed", "exposed"] as [St, St])]))!.shadierSide).toBe("similar");
+    expect(walkSideExposure(segs(rep(4, ["shaded", "exposed"] as [St, St])))!.shadierSide).toBe("unknown");
+    expect(walkSideExposure(segs(rep(10, ["unknown", "exposed"] as [St, St])))).toBeUndefined();
+  });
+
+  it("区間によって反対側の方が日陰なら、そう添える", () => {
+    const w = walkSideExposure(segs([...rep(14, ["shaded", "exposed"] as [St, St]), ...rep(8, ["exposed", "shaded"] as [St, St])]))!;
+    expect(w.shadierSide).toBe("left");
+    expect(w.changes).toBe(true);
   });
 });

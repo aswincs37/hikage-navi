@@ -238,7 +238,13 @@ export function SearchResults() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div ref={answerRef} className="scroll-mt-20 space-y-4 lg:sticky lg:top-20 lg:self-start">
-          {selectedRoute && <AnswerCard r={selectedRoute} label={answerLabel} />}
+          {selectedRoute && (
+            <AnswerCard
+              r={selectedRoute}
+              label={answerLabel}
+              shadeNotice={result.notices.find((n) => n.capability === "shade" && n.status !== "demo_endpoint")?.messageCode}
+            />
+          )}
           <div className="overflow-hidden rounded-xl border border-line bg-surface">
             <MapOnDemand
               routes={result.routes.map((r) => ({ id: r.route.id, legs: r.route.legs }))}

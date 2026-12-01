@@ -127,6 +127,21 @@ describe("JourneyForm", () => {
     expect(onChange).toHaveBeenCalledWith({ lat: 35.0, lon: 135.7, label: "京都駅" });
   });
 
+  it("×ボタンで選んだ場所を消し、空の入力欄にすぐ打ち込める。入力中の文字も×で消せる", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<PlaceField label="目的地" placeholder="" value={{ lat: 35.68, lon: 139.76, label: "東京駅" }} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "目的地を消す" }));
+    expect(onChange).toHaveBeenCalledWith(null);
+    rerender(<PlaceField label="目的地" placeholder="" value={null} onChange={onChange} />);
+    const input = screen.getByRole("searchbox");
+    expect(input).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "目的地を消す" })).toBeNull();
+    fireEvent.change(input, { target: { value: "名古" } });
+    fireEvent.click(screen.getByRole("button", { name: "目的地を消す" }));
+    expect(input).toHaveValue("");
+    expect(input).toHaveFocus();
+  });
+
   it("候補の取得に失敗しても、入力中はエラーを出さない", async () => {
     const fetchMock = vi.fn(async () => new Response("{}", { status: 502 }));
     vi.stubGlobal("fetch", fetchMock);
@@ -361,6 +376,33 @@ describe("日陰が判定できないときの結論", () => {
     expect(screen.getByText("日陰を判定できませんでした")).toBeInTheDocument();
     expect(screen.queryByText("日差しを受ける可能性はほとんどありません")).toBeNull();
     expect(screen.getByText("判定できず 約20分")).toBeInTheDocument();
+  });
+
+  it("歩くときに道の左右どちら側がよいかを示す", () => {
+    const r = {
+      route: { startTime: "2026-07-01T09:00:00+09:00", endTime: "2026-07-01T09:40:00+09:00", durationSec: 2400 },
+      exposure: { outdoorMin: 40, sunUpOutdoorMin: 40, potentialSunMin: 20, shadedMin: 20, unknownShadeMin: 0 },
+      vehicleSides: [],
+      walkSides: { leftSunMin: 25, rightSunMin: 15, knownMin: 40, shadierSide: "right", changes: true },
+      heatWarnings: [],
+    } as unknown as EvaluatedRoute;
+    render(<AnswerCard r={r} label="おすすめのルート" />);
+    expect(screen.getByText("道の右側を歩くのがおすすめ")).toBeInTheDocument();
+    expect(screen.getByText("反対側より日差しが約10分少なめです。")).toBeInTheDocument();
+    expect(screen.getByText(ja.quick.walkSideChanges)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "道の図: 左側 日差し 約25分、右側 日差し 約15分" })).toBeInTheDocument();
+  });
+
+  it("建物データを取れなかった理由（タイムアウトなど）を結論に添える", () => {
+    const r = {
+      route: { startTime: "2026-07-01T13:00:00+09:00", endTime: "2026-07-01T13:20:00+09:00", durationSec: 1200 },
+      exposure: { outdoorMin: 20, sunUpOutdoorMin: 20, potentialSunMin: 0, shadedMin: 0, unknownShadeMin: 20 },
+      vehicleSides: [],
+      heatWarnings: [],
+    } as unknown as EvaluatedRoute;
+    render(<AnswerCard r={r} label="おすすめのルート" shadeNotice="shade_timeout" />);
+    expect(screen.getByText(ja.quick.shadeWhy.shade_timeout!)).toBeInTheDocument();
+    expect(screen.queryByText(ja.quick.shadeUnknownNote)).toBeNull();
   });
 
 });

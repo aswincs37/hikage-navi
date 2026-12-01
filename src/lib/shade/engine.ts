@@ -89,6 +89,38 @@ export class ShadeModel {
     return this.prepared.length;
   }
 
+  /**
+   * 道の左右の歩道にあたる地点（進行方向 bearingDeg に対して左・右）。
+   * 経路の線は道の中央を通るため、真横に光線を出して最も近い建物の壁を探し、その壁の手前（WALL_GAP_M）を歩道とみなす。
+   * 道幅に合わせて変わる（狭い路地なら数m、大通りなら十数m）。SIDEWALK_SEARCH_M 以内に建物が無い側（公園・川沿いなど）は OPEN_SIDE_M 先とする。
+   */
+  sidewalkPoints(point: LonLat, bearingDeg: number): { left: LonLat; right: LonLat } {
+    const [px, py] = toLocalXY(this.origin, point);
+    const R = SIDEWALK_SEARCH_M;
+    const near = this.prepared.filter((p) => p.maxX >= px - R && p.minX <= px + R && p.maxY >= py - R && p.minY <= py + R);
+    const b = (bearingDeg * Math.PI) / 180;
+    const rings = near.map((p) => p.xy.map(([x, y]) => [x - px, y - py] as [number, number]));
+    const at = (dir: [number, number]): LonLat => {
+      // 真横と斜め（±SIDEWALK_RAY_SPREAD_DEG）の3本で探し、真横方向の距離に直して最も近い壁を使う
+      // （真横の1本だけだと、駐車場や建物の間の隙間を抜けて壁を見落とす）
+      let wall: number | null = null;
+      for (const spread of [0, SIDEWALK_RAY_SPREAD_DEG, -SIDEWALK_RAY_SPREAD_DEG]) {
+        const a = (spread * Math.PI) / 180;
+        const ray: [number, number] = [dir[0] * Math.cos(a) - dir[1] * Math.sin(a), dir[0] * Math.sin(a) + dir[1] * Math.cos(a)];
+        for (const ring of rings) {
+          const d = rayPolygonDistance(ray, ring, R / Math.cos(a));
+          if (d === null) continue;
+          const across = d * Math.cos(a);
+          if (wall === null || across < wall) wall = across;
+        }
+      }
+      const off = wall === null ? OPEN_SIDE_M : Math.max(MIN_SIDEWALK_OFFSET_M, wall - WALL_GAP_M);
+      return offsetLonLat(point, dir[0] * off, dir[1] * off);
+    };
+    // x は東、y は北。進行方向 (sin b, cos b) の右は (cos b, −sin b)、左はその逆
+    return { left: at([-Math.cos(b), Math.sin(b)]), right: at([Math.cos(b), -Math.sin(b)]) };
+  }
+
   evaluate(point: LonLat, sun: SolarPosition): ShadeSample {
     if (!sun.aboveHorizon) return { state: "night", reason: "sun_below_horizon" };
     if (sun.elevationDeg < this.options.minSunElevationDeg) return { state: "unknown", reason: "sun_too_low" };
@@ -134,6 +166,23 @@ export class ShadeModel {
     if (R * tanEl < this.options.distantObstructionHeightM) return { state: "unknown", reason: "sun_too_low" };
     return { state: "exposed", reason: "no_obstruction_found" };
   }
+}
+
+/** 歩道を探す範囲（道の中央から、m）。名古屋の大通りのように幅 50m 前後の道もあるため広めにとる */
+export const SIDEWALK_SEARCH_M = 45;
+/** 壁を探す斜めの光線の角度（度） */
+const SIDEWALK_RAY_SPREAD_DEG = 25;
+/** 壁から歩道の中ほどまでの距離（m） */
+const WALL_GAP_M = 1.5;
+/** 中央からの最小の距離（m）。とても狭い路地でも、左右を少しはずらす */
+const MIN_SIDEWALK_OFFSET_M = 1;
+/** 建物が近くに無い側の歩道の位置（m） */
+const OPEN_SIDE_M = 10;
+
+/** 地点を東へ dx m、北へ dy m ずらす（数十m の範囲なので平面で近似） */
+function offsetLonLat([lon, lat]: LonLat, dx: number, dy: number): LonLat {
+  const R = 6_371_008.8;
+  return [lon + ((dx / (R * Math.cos((lat * Math.PI) / 180))) * 180) / Math.PI, lat + ((dy / R) * 180) / Math.PI];
 }
 
 /** OSM の height タグ（"12", "12 m", "12.5m"）を m に変換。単位がメートル以外なら null */

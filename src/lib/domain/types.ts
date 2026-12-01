@@ -212,6 +212,8 @@ export interface SegmentEstimate {
   sun: SolarPosition;
   relativeSun: RelativeSunSide;
   shade: ShadeSample;
+  /** 徒歩などの屋外区間で、道の左右の歩道（進行方向に対して）の日陰。建物データがあり太陽が出ているときだけ */
+  sideShade?: { left: ShadeState; right: ShadeState };
 }
 
 export interface ExposureSummary {
@@ -248,6 +250,19 @@ export interface VehicleSideExposure {
    */
   slightDifference?: boolean;
   caveats: string[];
+}
+
+/** 歩くときに道の左右どちら側（進行方向に対して）を歩くと日差しが少ないか */
+export interface WalkSideExposure {
+  /** 左側の歩道で日差しを受ける時間（分） */
+  leftSunMin: number;
+  rightSunMin: number;
+  /** 左右とも判定できた時間（分）。これが短いと結論を出さない */
+  knownMin: number;
+  /** 日差しが少ない側。差が小さければ "similar"、判定できた時間が短ければ "unknown" */
+  shadierSide: "left" | "right" | "similar" | "unknown";
+  /** 区間によっては反対側の方が日陰になる（すすめた側だけを歩くより、途中で渡ると更に減らせる） */
+  changes?: boolean;
 }
 
 export interface CalculationMetadata {
@@ -356,6 +371,8 @@ export interface EvaluatedRoute {
   segments: SegmentEstimate[];
   exposure: ExposureSummary;
   vehicleSides: VehicleSideExposure[];
+  /** 屋外を歩く区間の道の左右の比較（左右とも判定できる区間が無ければ省略） */
+  walkSides?: WalkSideExposure;
   weather: RouteWeatherSummary;
   heatWarnings: HeatWarning[];
 }

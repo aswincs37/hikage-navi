@@ -162,3 +162,37 @@ describe("建物の高さ", () => {
     expect(b[0]).toMatchObject({ id: "way/1", heightM: 15, heightSource: "height_tag" });
   });
 });
+
+describe("道の左右の歩道", () => {
+  // 南北に走る幅20mの道（P が中央）。東側・西側に高さ8mの建物が並ぶ
+  const street = [box("e", 20, -50, 20, 100, 8), box("w", -20, -50, 20, 100, 8)];
+  const dx = (p: LonLat) => (p[0] - P[0]) * M_PER_DEG_LON;
+
+  it("真横で最も近い壁の手前（1.5m）を歩道とする", () => {
+    const m = new ShadeModel(street);
+    const { left, right } = m.sidewalkPoints(P, 0); // 北へ歩く: 左が西、右が東
+    expect(dx(left)).toBeCloseTo(-8.5, 0);
+    expect(dx(right)).toBeCloseTo(8.5, 0);
+    // 南へ歩くと左右が入れ替わる
+    const back = m.sidewalkPoints(P, 180);
+    expect(dx(back.left)).toBeCloseTo(8.5, 0);
+  });
+
+  it("朝日（東・高度30°）は東側の建物が遮るので、北へ歩くなら右（東側）の歩道が日陰", () => {
+    const m = new ShadeModel(street);
+    const { left, right } = m.sidewalkPoints(P, 0);
+    expect(m.evaluate(right, sun(90, 30)).state).toBe("shaded");
+    expect(m.evaluate(left, sun(90, 30)).state).toBe("exposed");
+  });
+
+  it("建物の間の隙間（真横に壁が無い）でも、斜めの光線で近くの壁を見つける", () => {
+    // 東側の建物が P の真横で途切れている（北と南にだけある）
+    const m = new ShadeModel([box("en", 20, 3, 20, 40, 8), box("es", 20, -43, 20, 40, 8), box("w", -20, -50, 20, 100, 8)]);
+    expect(dx(m.sidewalkPoints(P, 0).right)).toBeCloseTo(8.5, 0);
+  });
+
+  it("近くに建物が無い側は、中央から10m の所とする", () => {
+    const m = new ShadeModel([box("w", -20, -50, 20, 100, 8)]);
+    expect(dx(m.sidewalkPoints(P, 0).right)).toBeCloseTo(10, 0);
+  });
+});

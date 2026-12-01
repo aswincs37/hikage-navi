@@ -59,6 +59,26 @@ export function PlaceField({ label, placeholder, value, onChange, allowCurrentLo
     inputRef.current?.select();
   }, [editing]);
 
+  // ×で選択を消したら、空になった入力欄にすぐ打ち込めるようにする
+  const focusAfterClear = useRef(false);
+  useLayoutEffect(() => {
+    if (value || !focusAfterClear.current) return;
+    focusAfterClear.current = false;
+    inputRef.current?.focus();
+  }, [value]);
+
+  /** 選んだ場所を消して、空の入力欄に戻す */
+  function clearValue() {
+    abortRef.current?.abort();
+    focusAfterClear.current = true;
+    setEditing(false);
+    setText("");
+    setResult(null);
+    setStatus("idle");
+    setSuggesting(null);
+    onChange(null);
+  }
+
   function startEditing() {
     setText(selectedLabel);
     setResult(null);
@@ -165,15 +185,18 @@ export function PlaceField({ label, placeholder, value, onChange, allowCurrentLo
           {iconType === "destination" && <span className="h-2.5 w-2.5 rounded-sm bg-ai" aria-hidden="true" />}
           {label}
         </span>
-        <button
-          type="button"
-          onClick={startEditing}
-          aria-label={`${label}: ${selectedLabel}（${m.form.changeField(label)}）`}
-          className="flex min-h-12 w-full items-center gap-2.5 rounded-lg border border-line bg-surface-2 px-3.5 py-3 text-left transition-colors hover:border-ai active:bg-ai-light"
-        >
-          <PinIcon className="h-4 w-4 shrink-0 text-ai" />
-          <span className="min-w-0 flex-1 truncate font-semibold text-ink">{selectedLabel}</span>
-        </button>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={startEditing}
+            aria-label={`${label}: ${selectedLabel}（${m.form.changeField(label)}）`}
+            className="flex min-h-12 w-full items-center gap-2.5 rounded-lg border border-line bg-surface-2 py-3 pr-12 pl-3.5 text-left transition-colors hover:border-ai active:bg-ai-light"
+          >
+            <PinIcon className="h-4 w-4 shrink-0 text-ai" />
+            <span className="min-w-0 flex-1 truncate font-semibold text-ink">{selectedLabel}</span>
+          </button>
+          <ClearButton label={m.form.clearField(label)} onClick={clearValue} />
+        </div>
       </div>
     );
   }
@@ -226,9 +249,22 @@ export function PlaceField({ label, placeholder, value, onChange, allowCurrentLo
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
           aria-controls={q ? listId : undefined}
-          className="min-h-12 w-full rounded-lg border border-line bg-surface py-2.5 pr-3.5 pl-10 text-base transition-colors placeholder:text-muted/60 hover:border-line/80 focus:border-ai focus:ring-2 focus:ring-ai/15"
+          className="min-h-12 w-full rounded-lg border border-line bg-surface py-2.5 pr-12 pl-10 text-base transition-colors placeholder:text-muted/60 hover:border-line/80 focus:border-ai focus:ring-2 focus:ring-ai/15 [&::-webkit-search-cancel-button]:hidden"
           maxLength={100}
         />
+        {text && (
+          <ClearButton
+            label={m.form.clearField(label)}
+            onClick={() => {
+              abortRef.current?.abort();
+              setText("");
+              setResult(null);
+              setStatus("idle");
+              setSuggesting(null);
+              inputRef.current?.focus();
+            }}
+          />
+        )}
       </div>
       {q && !(editing && q === selectedLabel) && (
         <div id={listId} className="overflow-hidden rounded-lg border border-line bg-surface shadow-md">
@@ -302,6 +338,25 @@ export function PlaceField({ label, placeholder, value, onChange, allowCurrentLo
         </p>
       )}
     </div>
+  );
+}
+
+/** 入力欄の右端に置く小さな×ボタン（押しやすいよう、見た目より広い範囲を押せる） */
+function ClearButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="absolute inset-y-0 right-1 my-auto flex h-10 w-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-ink active:bg-ai-light"
+    >
+      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted/15">
+        <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      </span>
+    </button>
   );
 }
 

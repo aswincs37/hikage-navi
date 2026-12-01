@@ -1,6 +1,6 @@
 "use client";
 
-import type { EvaluatedRoute, VehicleSideExposure } from "@/lib/domain/types";
+import type { EvaluatedRoute, VehicleSideExposure, WalkSideExposure } from "@/lib/domain/types";
 import { useI18n } from "@/lib/i18n/client";
 import { reconcileSideWithMinutes } from "@/lib/solar/side";
 import { HeatWarnings } from "./Badges";
@@ -240,7 +240,65 @@ function VehicleAnswer({ sides }: { sides: VehicleSideExposure[] }) {
   );
 }
 
-function OutdoorAnswer({ r }: { r: EvaluatedRoute }) {
+/**
+ * 歩くときに道の左右どちら側を歩くとよいか。上から見た道の図で、おすすめの歩道を緑、日が当たる歩道を橙で示す。
+ * 左右とも判定できた時間が短い（"unknown"）場合は何も出さない。
+ */
+export function WalkSideAdvice({ w }: { w: WalkSideExposure }) {
+  const { m } = useI18n();
+  if (w.shadierSide === "unknown") return null;
+  const best = w.shadierSide === "left" || w.shadierSide === "right" ? w.shadierSide : null;
+  const panel = (side: "left" | "right") => {
+    const min = side === "left" ? w.leftSunMin : w.rightSunMin;
+    const isBest = best === side;
+    const sunny = best !== null && !isBest;
+    return (
+      <div
+        className={`flex flex-col items-center gap-1 rounded-lg border-2 px-2 py-2.5 text-center ${
+          isBest ? "border-shade bg-shade-bg text-shade" : sunny ? "border-sun-bright/50 bg-sun-bg text-sun" : "border-line bg-surface text-ink"
+        }`}
+      >
+        <span className="text-xs font-bold">{side === "left" ? m.quick.sidewalkLeft : m.quick.sidewalkRight}</span>
+        <span aria-hidden="true" className="text-xl leading-none">
+          {isBest ? "🌿" : sunny ? "☀️" : "⛅"}
+        </span>
+        <span className="num text-sm font-bold">{m.quick.sideSun(min)}</span>
+        {isBest && <span className="rounded bg-shade px-2 py-0.5 text-[11px] font-bold text-white">{m.quick.pick}</span>}
+      </div>
+    );
+  };
+  return (
+    <div className="space-y-2">
+      <p className="flex items-center gap-2 text-lg font-black leading-tight text-ink">
+        <span aria-hidden="true">🚶</span>
+        <span>{best ? m.quick.walkSide(best === "left" ? m.quick.walkSideLeft : m.quick.walkSideRight) : m.quick.walkSideSimilar}</span>
+      </p>
+      {best && (
+        <p className="num text-sm text-muted">{m.quick.walkSideLess(Math.abs(w.leftSunMin - w.rightSunMin))}</p>
+      )}
+      {w.changes && <p className="rounded-md bg-warn-bg px-3 py-2 text-xs font-medium text-warn">{m.quick.walkSideChanges}</p>}
+      <div
+        role="img"
+        aria-label={m.quick.walkSideDiagram(m.quick.sideSun(w.leftSunMin), m.quick.sideSun(w.rightSunMin))}
+        className="mx-auto grid w-full max-w-[22rem] grid-cols-[1fr_3.5rem_1fr] items-stretch gap-1.5"
+      >
+        {panel("left")}
+        {/* 道（中央線と進行方向の矢印） */}
+        <div className="relative flex flex-col items-center justify-center rounded-md bg-ink/10 text-muted">
+          <span className="absolute inset-y-2 left-1/2 border-l-2 border-dashed border-surface" aria-hidden="true" />
+          <svg className="relative" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+            <path d="M12 20V4M5 11l7-7 7 7" />
+          </svg>
+          <span className="relative mt-1 text-[10px] font-semibold leading-tight">{m.quick.forward}</span>
+        </div>
+        {panel("right")}
+      </div>
+      <p className="text-xs text-muted">{m.quick.walkSideHint}</p>
+    </div>
+  );
+}
+
+function OutdoorAnswer({ r, shadeNotice }: { r: EvaluatedRoute; shadeNotice?: string }) {
   const { m } = useI18n();
   const e = r.exposure;
   if (e.sunUpOutdoorMin === 0) {
@@ -262,6 +320,8 @@ function OutdoorAnswer({ r }: { r: EvaluatedRoute }) {
     e.shadedMin > 0 && { key: "shade", text: m.quick.shadeChip(e.shadedMin), cls: "bg-shade-bg text-shade", icon: "🌿" },
     e.unknownShadeMin > 0 && { key: "unknown", text: m.quick.unknownChip(e.unknownShadeMin), cls: "bg-unknown-bg text-unknown", icon: "❔" },
   ].filter((x): x is { key: string; text: string; cls: string; icon: string } => Boolean(x));
+  // 建物データ自体を取れなかったときは、その理由を示す（取れていて一部だけ不明なら、一般的な説明だけ）
+  const why = shadeNotice ? m.quick.shadeWhy[shadeNotice] : undefined;
   return (
     <div className="space-y-2">
       <p className="num text-xs font-semibold text-muted">{m.quick.outdoorOf(e.outdoorMin)}</p>
@@ -279,7 +339,18 @@ function OutdoorAnswer({ r }: { r: EvaluatedRoute }) {
           ))}
         </ul>
       )}
-      {e.unknownShadeMin > 0 && <p className="text-xs leading-relaxed text-muted">{m.quick.shadeUnknownNote}</p>}
+      {r.walkSides && r.walkSides.shadierSide !== "unknown" && (
+        <>
+          <hr className="border-line/70" />
+          <WalkSideAdvice w={r.walkSides} />
+        </>
+      )}
+      {e.unknownShadeMin > 0 &&
+        (why ? (
+          <p className="rounded-md bg-warn-bg px-3 py-2 text-xs font-medium leading-relaxed text-warn">{why}</p>
+        ) : (
+          <p className="text-xs leading-relaxed text-muted">{m.quick.shadeUnknownNote}</p>
+        ))}
     </div>
   );
 }
@@ -288,13 +359,15 @@ interface Props {
   r: EvaluatedRoute;
   /** 「おすすめのルート」「ルート2」など、どの候補の結論かを示す見出し */
   label: string;
+  /** 日陰を判定できなかった理由（検索結果の日陰に関するお知らせの messageCode） */
+  shadeNotice?: string;
 }
 
 /**
  * 検索結果の最上部に出す「ひと目でわかる結論」。
  * 乗り物は座席の左右、屋外は日差しの時間を大きく1行で示し、暑さの警告を添える。
  */
-export function AnswerCard({ r, label }: Props) {
+export function AnswerCard({ r, label, shadeNotice }: Props) {
   const { m, formatDuration, formatTime } = useI18n();
   const hasVehicle = r.vehicleSides.length > 0;
   const hasOutdoor = r.exposure.outdoorMin > 0;
@@ -315,7 +388,7 @@ export function AnswerCard({ r, label }: Props) {
           <p className="text-xs leading-relaxed text-muted">ⓘ {m.quick.trainEstimate}</p>
         )}
         {hasVehicle && hasOutdoor && <hr className="border-line/70" />}
-        {hasOutdoor && <OutdoorAnswer r={r} />}
+        {hasOutdoor && <OutdoorAnswer r={r} shadeNotice={shadeNotice} />}
         {r.heatWarnings.length > 0 && <HeatWarnings warnings={r.heatWarnings} compact />}
       </div>
     </section>

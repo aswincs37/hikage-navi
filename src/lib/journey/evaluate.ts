@@ -19,7 +19,7 @@ import { ProviderError } from "@/lib/http/fetch";
 import type { Providers } from "@/lib/providers/registry";
 import type { WeatherQueryPoint } from "@/lib/providers/types";
 import { SHADE_CORRIDOR_M, ShadeModel } from "@/lib/shade/engine";
-import { evaluateSegments, summariseExposure, vehicleSideExposure } from "@/lib/solar/exposure";
+import { evaluateSegments, summariseExposure, vehicleSideExposure, walkSideExposure } from "@/lib/solar/exposure";
 import { addSeconds, toTokyoIso } from "@/lib/time/tokyo";
 
 export type EvalProviders = Pick<Providers, "weather" | "wbgt" | "shade" | "shadeMaxRouteKm" | "weatherMaxLeadDays">;
@@ -151,6 +151,7 @@ export async function evaluateRoutes(
       segments,
       exposure,
       vehicleSides: vehicleSideExposure(segments, route),
+      walkSides: walkSideExposure(segments),
       weather,
       heatWarnings: heatWarnings(weather),
     };
